@@ -26,6 +26,12 @@ class Monitoring {
   final String notes;
   final DateTime? createdAt;
 
+  /// Server-computed triage (MonitoringView in the Go API). The client's
+  /// [triaseOf] mirrors the same rules, so these are a cross-check.
+  final String serverStatus;
+  final List<String> serverReasons;
+  final double? map;
+
   Monitoring({
     this.id = 0,
     this.patientId = 0,
@@ -52,6 +58,9 @@ class Monitoring {
     this.recommendation = '',
     this.notes = '',
     this.createdAt,
+    this.serverStatus = '',
+    this.serverReasons = const [],
+    this.map,
   });
 
   factory Monitoring.fromJson(Map<String, dynamic> json) => Monitoring(
@@ -80,6 +89,11 @@ class Monitoring {
         recommendation: (json['recommendation'] ?? '').toString(),
         notes: (json['notes'] ?? '').toString(),
         createdAt: _parseDate(json['created_at']),
+        serverStatus: (json['status'] ?? '').toString(),
+        serverReasons: (json['reasons'] is List)
+            ? (json['reasons'] as List).map((e) => e.toString()).toList()
+            : const [],
+        map: _toDouble(json['map']),
       );
 
   /// Payload accepted by POST /pasien/:id/monitoring.

@@ -3,11 +3,18 @@ import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/models/monitoring_model.dart';
 import 'package:maternalcare/models/patient_model.dart';
 import 'package:maternalcare/providers/patient_provider.dart';
+import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/services/api_service.dart';
 import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
 
-/// "Beranda" tab — mirrors android.html #tab-home.
+/// "Beranda" tab — 1:1 with android.html #tab-home.
+///
+/// Sections, in template order:
+///   1. Patient quick banner (tap → Data Diri)
+///   2. Dynamic clinical status card
+///   3. Tanda Vital Terakhir grid (tap tile → normal-range snackbar)
+///   4. Tren Tekanan Darah bars (tap bar → selected reading)
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -15,12 +22,117 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
+/// One vital tile definition, matching the six cards in android.html.
+class _VitalSpec {
+  final String label;
+  final String unit;
+  final String normal;
+  final IconData icon;
+  final Color iconFg;
+  final Color iconBg;
+  final bool Function(Monitoring? m) warn;
+  final String Function(Monitoring? m) value;
+
+  const _VitalSpec({
+    required this.label,
+    required this.unit,
+    required this.normal,
+    required this.icon,
+    required this.iconFg,
+    required this.iconBg,
+    required this.warn,
+    required this.value,
+  });
+}
+
+final List<_VitalSpec> _vitalSpecs = [
+  _VitalSpec(
+    label: 'Tekanan Darah',
+    unit: 'mmHg',
+    normal: 'Normal: 90/60 – 139/89 mmHg',
+    icon: Icons.speed,
+    iconFg: AppTheme.primaryColor,
+    iconBg: AppTheme.primarySoft,
+    warn: (m) {
+      final s = m?.bpSystolic ?? 0;
+      final d = m?.bpDiastolic ?? 0;
+      return s >= 140 || d >= 90 || (s > 0 && s < 90);
+    },
+    value: (m) => m?.bpSystolic == null ? '-' : '${m!.bpSystolic}/${m.bpDiastolic}',
+  ),
+  _VitalSpec(
+    label: 'DJJ (Janin)',
+    unit: 'bpm',
+    normal: 'Normal Janin: 110 – 160 bpm',
+    icon: Icons.child_friendly,
+    iconFg: const Color(0xFFE11D48),
+    iconBg: const Color(0xFFFFF1F2),
+    warn: (m) {
+      final v = m?.djj ?? 0;
+      return v > 0 && (v < 110 || v > 160);
+    },
+    value: (m) => m?.djj?.toString() ?? '-',
+  ),
+  _VitalSpec(
+    label: 'Nadi Ibu',
+    unit: 'bpm',
+    normal: 'Normal Ibu: 60 – 100 bpm',
+    icon: Icons.favorite,
+    iconFg: const Color(0xFFDB2777),
+    iconBg: const Color(0xFFFDF2F8),
+    warn: (m) {
+      final v = m?.heartRate ?? 0;
+      return v > 0 && (v > 100 || v < 60);
+    },
+    value: (m) => m?.heartRate?.toString() ?? '-',
+  ),
+  _VitalSpec(
+    label: 'Suhu Tubuh',
+    unit: '°C',
+    normal: 'Normal: 36.0 – 37.5 °C',
+    icon: Icons.thermostat,
+    iconFg: const Color(0xFFD97706),
+    iconBg: const Color(0xFFFFFBEB),
+    warn: (m) => (m?.temperature ?? 0) >= 37.6,
+    value: (m) => m?.temperature?.toString() ?? '-',
+  ),
+  _VitalSpec(
+    label: 'SpO2',
+    unit: '%',
+    normal: 'Normal: 96% – 100%',
+    icon: Icons.air,
+    iconFg: const Color(0xFF0284C7),
+    iconBg: const Color(0xFFF0F9FF),
+    warn: (m) {
+      final v = m?.spo2 ?? 100;
+      return v < 96;
+    },
+    value: (m) => m?.spo2?.toString() ?? '-',
+  ),
+  _VitalSpec(
+    label: 'Laju Napas',
+    unit: 'x/mnt',
+    normal: 'Normal: 12 – 24 x/menit',
+    icon: Icons.waves,
+    iconFg: const Color(0xFF4F46E5),
+    iconBg: const Color(0xFFEEF2FF),
+    warn: (m) {
+      final v = m?.respiratoryRate ?? 0;
+      return v > 0 && (v > 24 || v < 12);
+    },
+    value: (m) => m?.respiratoryRate?.toString() ?? '-',
+  ),
+];
+
 class _DashboardScreenState extends State<DashboardScreen> {
   final ApiService _api = ApiService();
   Patient? _patient;
   List<Monitoring> _visits = [];
   bool _loading = true;
   String? _error;
+
+  /// Bar selected in the mini BP chart (template: selectChartBar).
+  Monitoring? _selectedBar;
 
   @override
   void initState() {
@@ -39,6 +151,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (provider.patients.isEmpty) await provider.fetchPatients();
 
       if (provider.patients.isEmpty) {
+        if (!mounted) return;
         setState(() {
           _loading = false;
           _patient = null;
@@ -47,7 +160,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return;
       }
 
-      // Prefer the selected patient, else the first one.
       final target = provider.selectedPatient ?? provider.patients.first;
       final res = await _api.get('/pasien/${target.id}/monitoring');
       final list = <Monitoring>[];
@@ -63,6 +175,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         _patient = target;
         _visits = list;
+        _selectedBar = null;
         _loading = false;
       });
     } catch (_) {
@@ -76,78 +189,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Monitoring? get _latest => _visits.isEmpty ? null : _visits.first;
 
+  void _showInfo(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xF20F172A),
+          duration: const Duration(milliseconds: 2800),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final latest = _latest;
-    final triase = triaseOf(latest);
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor));
+    }
 
-    return Scaffold(
-      backgroundColor: AppTheme.bg,
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _load,
-          color: AppTheme.primaryColor,
-          child: _loading
-              ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor))
-              : ListView(
-                  padding: McSpace.page,
-                  children: [
-                    _topBar(),
-                    const SizedBox(height: McSpace.xl),
-                    if (_patient == null)
-                      _emptyState()
-                    else ...[
-                      _patientBanner(),
-                      const SizedBox(height: McSpace.md),
-                      _statusCard(triase),
-                      const SizedBox(height: McSpace.xl),
-                      _vitalsSection(latest),
-                      if (_visits.length > 1) ...[
-                        const SizedBox(height: McSpace.xl),
-                        _trendCard(),
-                      ],
-                    ],
-                    if (_error != null) ...[
-                      const SizedBox(height: McSpace.md),
-                      _errorBanner(_error!),
-                    ],
-                  ],
-                ),
-        ),
+    return RefreshIndicator(
+      onRefresh: _load,
+      color: AppTheme.primaryColor,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(McSpace.lg, McSpace.lg, McSpace.lg, 96),
+        children: [
+          if (_error != null) ...[
+            _errorBanner(_error!),
+            const SizedBox(height: McSpace.md),
+          ],
+          if (_patient == null)
+            _emptyState()
+          else ...[
+            _patientBanner(),
+            const SizedBox(height: McSpace.lg),
+            _statusCard(),
+            const SizedBox(height: McSpace.lg),
+            _vitalsSection(),
+            if (_visits.length > 1) ...[
+              const SizedBox(height: McSpace.lg),
+              _trendCard(),
+            ],
+          ],
+        ],
       ),
     );
   }
 
   // ---------- Sections ----------
-
-  Widget _topBar() {
-    return Row(
-      children: [
-        const BrandMark(size: 36),
-        const SizedBox(width: 10),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'MaternalCare',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
-              ),
-              Text(
-                'Beranda Monitoring',
-                style: TextStyle(fontSize: 11, color: AppTheme.muted, fontWeight: FontWeight.w500),
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          onPressed: _load,
-          icon: const Icon(Icons.refresh, color: AppTheme.muted),
-          tooltip: 'Muat ulang',
-        ),
-      ],
-    );
-  }
 
   Widget _emptyState() {
     return McCard(
@@ -164,13 +254,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: const Icon(Icons.person_add_alt_1, color: AppTheme.primaryColor, size: 26),
           ),
           const SizedBox(height: McSpace.lg),
-          const Text(
-            'Belum ada pasien',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
-          ),
+          const Text('Belum ada data pasien',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
           const SizedBox(height: 4),
           const Text(
-            'Tambahkan pasien di tab Pasien untuk mulai memantau tanda vital.',
+            'Hubungi bidan atau tenaga kesehatan untuk mendaftarkan data kehamilan Anda.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: AppTheme.muted, height: 1.4),
           ),
@@ -179,11 +267,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// Patient quick banner — android.html `.bg-white.p-3.5.rounded-2xl` row.
   Widget _patientBanner() {
     final p = _patient!;
+    final age = p.birthDate != null && p.birthDate!.year > 1900
+        ? DateTime.now().difference(p.birthDate!).inDays ~/ 365
+        : null;
+
     return McCard(
-      onTap: () => Provider.of<PatientProvider>(context, listen: false).selectPatient(p.id.toString()),
+      onTap: () {
+        Feedback.forTap(context);
+        Navigator.of(context).pushNamed(RouteConstants.profile);
+      },
       padding: const EdgeInsets.all(14),
+      radius: 16,
       child: Row(
         children: [
           Container(
@@ -204,7 +301,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: McSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,20 +310,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   p.fullName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textSecondary,
-                  ),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  'Kehamilan ${p.weeks} minggu · G${p.gravida}P${p.para}',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: age != null ? '$age thn · ' : '',
+                        style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+                      ),
+                      const TextSpan(
+                        text: 'Kehamilan ',
+                        style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                      ),
+                      TextSpan(
+                        text: '${p.weeks} Minggu',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.primaryHover),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: McSpace.sm),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
@@ -236,8 +345,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Profil', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryColor)),
-                SizedBox(width: 2),
+                Text('Profil',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryColor)),
+                SizedBox(width: 1),
                 Icon(Icons.chevron_right, size: 14, color: AppTheme.primaryColor),
               ],
             ),
@@ -247,34 +357,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _statusCard(Triase triase) {
+  /// Dynamic clinical status card — colour follows the triage result.
+  Widget _statusCard() {
+    final triase = triaseOf(_latest);
+    final latest = _latest;
+    final symptoms = latest?.symptomsList ?? const <String>[];
+
     final (title, desc, icon) = switch (triase) {
       Triase.merah => (
           'BAHAYA / DARURAT',
-          'Terdeteksi tanda bahaya kehamilan. Segera hubungi Bidan atau ke IGD terdekat.',
+          'Terdeteksi tanda bahaya kehamilan (risiko preeklampsia berat/gawat janin). Segera hubungi Bidan atau ke IGD terdekat.',
           Icons.report_gmailerrorred_rounded,
         ),
       Triase.kuning => (
           'WASPADA (PANTAU)',
-          'Ada parameter di luar rentang ideal. Istirahat cukup dan ulangi pengukuran 1–2 jam lagi.',
+          'Ada parameter di luar rentang ideal. Istirahat cukup, ulangi pengukuran 1-2 jam lagi, dan konsultasikan dengan bidan.',
           Icons.warning_amber_rounded,
         ),
       Triase.hijau => (
           'NORMAL / STABIL',
-          'Seluruh tanda vital ibu dan denyut jantung janin dalam batas normal.',
+          'Seluruh tanda-tanda vital ibu dan denyut jantung janin dalam batas normal. Pertahankan pola istirahat & nutrisi.',
           Icons.verified_user_rounded,
         ),
     };
 
-    final latest = _latest;
-    final symptoms = latest?.symptomsList ?? const <String>[];
-
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(McSpace.lg),
       decoration: BoxDecoration(
         color: triase.bg,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: triase.borderColor),
+        boxShadow: const [BoxShadow(color: Color(0x0F0F172A), blurRadius: 4, offset: Offset(0, 1))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,11 +408,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         color: triase.fg.withValues(alpha: .75),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      title,
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: triase.fg),
-                    ),
+                    const SizedBox(height: 1),
+                    Text(title,
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: triase.fg)),
                     const SizedBox(height: 6),
                     Text(
                       desc,
@@ -308,93 +419,58 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: McSpace.md),
               Container(
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
                   color: triase.dot,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [BoxShadow(color: Color(0x1A0F172A), blurRadius: 3, offset: Offset(0, 1))],
                 ),
                 child: Icon(icon, color: Colors.white, size: 24),
               ),
             ],
           ),
           const SizedBox(height: McSpace.md),
-          Divider(color: triase.fg.withValues(alpha: .12), height: 1),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Update: ${latest == null ? '-' : _fmtDate(latest.visitDate)}',
-                  style: TextStyle(fontSize: 11, color: triase.fg.withValues(alpha: .8)),
+          Container(
+            padding: const EdgeInsets.only(top: 10),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: triase.fg.withValues(alpha: .12)),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Update: ${latest == null ? '-' : _fmtDate(latest.visitDate)}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: triase.fg.withValues(alpha: .8),
+                    ),
+                  ),
                 ),
-              ),
-              Text(
-                symptoms.isEmpty ? 'Tanpa keluhan' : 'Keluhan: ${symptoms.length}',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: triase.fg.withValues(alpha: .9)),
-              ),
-            ],
+                Text(
+                  symptoms.isEmpty ? 'Tanpa keluhan' : 'Keluhan: ${symptoms.length} item',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: triase.fg.withValues(alpha: .85),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _vitalsSection(Monitoring? m) {
-    final sys = m?.bpSystolic ?? 0;
-    final dia = m?.bpDiastolic ?? 0;
-    final djj = m?.djj ?? 0;
-    final hr = m?.heartRate ?? 0;
-    final temp = m?.temperature ?? 0;
-    final spo2 = m?.spo2 ?? 0;
-    final rr = m?.respiratoryRate ?? 0;
-
-    final tiles = [
-      VitalTile(
-        label: 'Tekanan Darah',
-        value: m == null ? '-' : '$sys/$dia',
-        unit: 'mmHg',
-        icon: Icons.speed,
-        warn: sys >= 140 || (sys > 0 && sys < 90),
-      ),
-      VitalTile(
-        label: 'DJJ (Janin)',
-        value: m?.djj?.toString() ?? '-',
-        unit: 'bpm',
-        icon: Icons.child_friendly,
-        warn: djj > 0 && (djj < 110 || djj > 160),
-      ),
-      VitalTile(
-        label: 'Nadi Ibu',
-        value: m?.heartRate?.toString() ?? '-',
-        unit: 'bpm',
-        icon: Icons.monitor_heart,
-        warn: hr > 0 && (hr > 100 || hr < 60),
-      ),
-      VitalTile(
-        label: 'Suhu Tubuh',
-        value: m?.temperature?.toString() ?? '-',
-        unit: '°C',
-        icon: Icons.thermostat,
-        warn: temp >= 37.6,
-      ),
-      VitalTile(
-        label: 'SpO₂',
-        value: m?.spo2?.toString() ?? '-',
-        unit: '%',
-        icon: Icons.air,
-        warn: spo2 > 0 && spo2 < 96,
-      ),
-      VitalTile(
-        label: 'Laju Napas',
-        value: m?.respiratoryRate?.toString() ?? '-',
-        unit: 'x/mnt',
-        icon: Icons.waves,
-        warn: rr > 0 && (rr > 24 || rr < 12),
-      ),
-    ];
+  /// "Tanda Vital Terakhir" grid — tap any card for its normal range.
+  Widget _vitalsSection() {
+    final m = _latest;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,29 +485,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: .4,
+                  letterSpacing: .5,
                   color: AppTheme.textSecondary,
                 ),
               ),
-              Text('Kunjungan terbaru', style: TextStyle(fontSize: 10, color: AppTheme.mutedLight)),
+              Text(
+                'Ketuk kartu untuk info normal',
+                style: TextStyle(fontSize: 10, color: AppTheme.mutedLight, fontWeight: FontWeight.w500),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: McSpace.sm),
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: 2,
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
-          childAspectRatio: 1.75,
-          children: tiles,
+          childAspectRatio: 1.62,
+          children: _vitalSpecs.map((spec) {
+            final warn = spec.warn(m);
+            return _VitalCard(
+              spec: spec,
+              value: spec.value(m),
+              warn: warn,
+              onTap: () {
+                Feedback.forTap(context);
+                _showInfo('${spec.label} • ${spec.normal}');
+              },
+            );
+          }).toList(),
         ),
       ],
     );
   }
 
-  /// Mini blood-pressure trend using the last six readings.
+  /// Interactive mini BP trend — last six records (android.html #bpChartContainer).
   Widget _trendCard() {
     final recent = _visits.take(6).toList().reversed.toList();
     const maxVal = 180.0;
@@ -441,21 +531,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Tren Tekanan Darah',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
-                    Text('6 kunjungan terakhir',
-                        style: TextStyle(fontSize: 11, color: AppTheme.mutedLight)),
+                    const Text('Tren Tekanan Darah',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+                    Text(
+                      _selectedBar == null
+                          ? 'Ketuk batang grafik untuk detail'
+                          : '${_fmtDate(_selectedBar!.visitDate)}: '
+                            '${_selectedBar!.bpSystolic}/${_selectedBar!.bpDiastolic} mmHg '
+                            '(${triaseOf(_selectedBar).label})',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: _selectedBar == null ? FontWeight.w400 : FontWeight.w700,
+                        color: _selectedBar == null ? AppTheme.mutedLight : AppTheme.primaryHover,
+                      ),
+                    ),
                   ],
                 ),
               ),
               Row(
                 children: [
-                  _legend(AppTheme.primaryColor, 'Sis'),
+                  _legend(const Color(0xFF14B8A6), 'Sis'),
                   const SizedBox(width: 8),
                   _legend(const Color(0xFF38BDF8), 'Dia'),
                 ],
@@ -464,7 +566,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: McSpace.md),
           SizedBox(
-            height: 110,
+            height: 128,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: recent.map((v) {
@@ -477,31 +579,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     : sys >= 140
                         ? const Color(0xFFF59E0B)
                         : AppTheme.primaryColor;
+                final selected = _selectedBar?.id == v.id;
+
                 return Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text('$sys',
-                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppTheme.muted)),
-                      const SizedBox(height: 2),
-                      SizedBox(
-                        height: 72,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Container(width: 9, height: 72 * sysF,
-                                decoration: BoxDecoration(color: color, borderRadius: const BorderRadius.vertical(top: Radius.circular(4)))),
-                            const SizedBox(width: 2),
-                            Container(width: 9, height: 72 * diaF,
-                                decoration: const BoxDecoration(color: Color(0xFF7DD3FC), borderRadius: BorderRadius.vertical(top: Radius.circular(4)))),
-                          ],
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      Feedback.forTap(context);
+                      setState(() => _selectedBar = v);
+                    },
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Text('$sys',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: selected ? AppTheme.primaryHover : AppTheme.muted,
+                            )),
+                        const SizedBox(height: 2),
+                        SizedBox(
+                          height: 88,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 88 * sysF,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                  border: selected
+                                      ? Border.all(color: AppTheme.primaryHover, width: 1)
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Container(
+                                width: 10,
+                                height: 88 * diaF,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF7DD3FC),
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                  border: selected
+                                      ? Border.all(color: AppTheme.primaryHover, width: 1)
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text('${v.visitDate.day}/${v.visitDate.month}',
-                          style: const TextStyle(fontSize: 9, color: AppTheme.mutedLight)),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          '${v.visitDate.day}/${v.visitDate.month}',
+                          style: const TextStyle(fontSize: 9, color: AppTheme.mutedLight, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               }).toList(),
@@ -513,7 +648,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _legend(Color c, String label) => Row(children: [
-        Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
         const SizedBox(width: 4),
         Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.muted)),
       ]);
@@ -529,12 +664,113 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             const Icon(Icons.error_outline, size: 16, color: AppTheme.dangerColor),
             const SizedBox(width: 8),
-            Expanded(
-              child: Text(msg, style: const TextStyle(fontSize: 12, color: AppTheme.dangerColor)),
+            Expanded(child: Text(msg, style: const TextStyle(fontSize: 12, color: AppTheme.dangerColor))),
+            TextButton(
+              onPressed: _load,
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.dangerColor,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: const Text('Coba lagi', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
             ),
           ],
         ),
       );
 
-  String _fmtDate(DateTime d) => '${d.day} ${const ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.month - 1]} ${d.year}';
+  String _fmtDate(DateTime d) =>
+      '${d.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][d.month - 1]} ${d.year}';
+}
+
+/// Interactive vital-sign tile — white card; abnormal values turn rose.
+class _VitalCard extends StatelessWidget {
+  final _VitalSpec spec;
+  final String value;
+  final bool warn;
+  final VoidCallback onTap;
+
+  const _VitalCard({
+    required this.spec,
+    required this.value,
+    required this.warn,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: warn ? const Color(0xFFFDA4AF) : AppTheme.borderSoft,
+            ),
+            boxShadow: warn
+                ? const [BoxShadow(color: Color(0x1AFFE4E6), spreadRadius: 1)]
+                : const [BoxShadow(color: Color(0x0F0F172A), blurRadius: 4, offset: Offset(0, 1))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      spec.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.muted),
+                    ),
+                  ),
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: warn ? AppTheme.dangerBg : spec.iconBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      spec.icon,
+                      size: 14,
+                      color: warn ? AppTheme.dangerColor : spec.iconFg,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                        color: warn ? AppTheme.dangerColor : AppTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Text(spec.unit, style: const TextStyle(fontSize: 10, color: AppTheme.mutedLight)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

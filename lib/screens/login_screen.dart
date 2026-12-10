@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
 
+/// Patient login — the Android app is used by pregnant patients to record
+/// and monitor their own vital signs (android.html flow).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -14,7 +17,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController(text: 'admin@maternalcare.local');
+  final _email = TextEditingController(text: 'dewi@maternalcare.local');
   final _password = TextEditingController();
   bool _obscure = true;
 
@@ -27,18 +30,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     final auth = context.read<AuthProvider>();
     final ok = await auth.login(_email.text.trim(), _password.text);
     if (!mounted) return;
     if (ok) {
       Navigator.of(context).pushReplacementNamed(RouteConstants.home);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Gagal masuk'),
-          backgroundColor: AppTheme.dangerColor,
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(auth.errorMessage ?? 'Gagal masuk'),
+            backgroundColor: AppTheme.dangerColor,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
     }
   }
 
@@ -51,11 +58,11 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(McSpace.xxl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const BrandMark(size: 56),
+                const BrandMark(size: 60),
                 const SizedBox(height: McSpace.lg),
                 const Text(
                   'MaternalCare',
@@ -63,7 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Masuk ke dashboard monitoring TTV',
+                  'Masuk untuk memantau kehamilan Anda',
                   style: TextStyle(fontSize: 12, color: AppTheme.muted),
                 ),
                 const SizedBox(height: McSpace.xxl),
@@ -97,25 +104,27 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: AppTheme.mutedLight,
                           ),
                         ),
-                        validator: (v) =>
-                            (v == null || v.isEmpty) ? 'Kata sandi wajib diisi' : null,
+                        validator: (v) => (v == null || v.isEmpty) ? 'Kata sandi wajib diisi' : null,
                       ),
                       const SizedBox(height: McSpace.xl),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.primaryColor,
-                          minimumSize: const Size.fromHeight(50),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.primaryColor,
+                            minimumSize: const Size.fromHeight(50),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                          onPressed: auth.isLoading ? null : _login,
+                          child: auth.isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Text('Masuk',
+                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                         ),
-                        onPressed: auth.isLoading ? null : _login,
-                        child: auth.isLoading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Text('Masuk',
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                       ),
                     ],
                   ),
@@ -129,11 +138,33 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextStyle(fontSize: 12, color: AppTheme.muted)),
                     TextButton(
                       onPressed: () => Navigator.pushNamed(context, RouteConstants.register),
-                      child: const Text('Daftar bidan/admin',
+                      child: const Text('Daftar pasien',
                           style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.primaryColor)),
                     ),
                   ],
+                ),
+                const SizedBox(height: McSpace.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.borderSoft),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.info_outline, size: 13, color: AppTheme.mutedLight),
+                      SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Tenaga kesehatan (dokter/bidan) masuk melalui dashboard web.',
+                          style: TextStyle(fontSize: 10, color: AppTheme.muted),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

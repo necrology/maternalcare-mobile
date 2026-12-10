@@ -1,114 +1,298 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:maternalcare/constants/app_theme.dart';
+import 'package:maternalcare/models/patient_model.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
+import 'package:maternalcare/providers/patient_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
 
-/// "Profil" tab — account summary and session actions.
-class ProfileScreen extends StatelessWidget {
+/// "Data Diri" tab — 1:1 with android.html #tab-profile.
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final user = auth.user;
-    final name = user?.name ?? 'Pengguna';
-    final email = user?.email ?? '-';
-    final role = user?.role ?? '-';
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
 
-    return Scaffold(
-      backgroundColor: AppTheme.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 2,
-        title: const Text(
-          'Profil & Pengaturan',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
-        ),
-      ),
-      body: ListView(
-        padding: McSpace.page,
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _reminderBp = true;
+  bool _reminderFe = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<PatientProvider>();
+    final patient = provider.selectedPatient ??
+        (provider.patients.isNotEmpty ? provider.patients.first : null);
+
+    if (patient == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppTheme.primaryColor),
+      );
+    }
+
+    final weeks = patient.weeks;
+    final progress = (weeks / 40).clamp(0.0, 1.0);
+    final age = patient.birthDate != null && patient.birthDate!.year > 1900
+        ? DateTime.now().difference(patient.birthDate!).inDays ~/ 365
+        : null;
+
+    return RefreshIndicator(
+      color: AppTheme.primaryColor,
+      onRefresh: () => provider.fetchPatients(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(McSpace.lg, McSpace.lg, McSpace.lg, 96),
         children: [
-          McCard(
-            child: Column(
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(colors: [Color(0xFF14B8A6), Color(0xFF059669)]),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
-                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white),
+          // ---------- Profile header card ----------
+          Stack(
+            children: [
+              McCard(
+                padding: const EdgeInsets.all(McSpace.xl),
+                radius: 24,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF14B8A6), Color(0xFF059669)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: Color(0x330F172A), blurRadius: 12, offset: Offset(0, 4))],
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        initialsOf(patient.fullName),
+                        style: const TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: McSpace.md),
+                    Text(
+                      patient.fullName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Kehamilan G${patient.gravida}P${patient.para} • Gol. Darah ${patient.bloodType ?? '-'}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.muted),
+                    ),
+                    const SizedBox(height: McSpace.lg),
+
+                    // Pregnancy progress
+                    Container(
+                      padding: const EdgeInsets.all(McSpace.md + 2),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primarySoft,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.primaryBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Progres Kehamilan',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF134E4A))),
+                              Text('$weeks / 40 Minggu',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.primaryHover)),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 10,
+                              backgroundColor: const Color(0x99CCFBF1),
+                              valueColor: const AlwaysStoppedAnimation(AppTheme.primaryColor),
+                            ),
+                          ),
+                          const SizedBox(height: McSpace.sm),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(trimesterLabel(weeks),
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xCC115E59))),
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    const TextSpan(
+                                      text: 'HPL: ',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xCC115E59)),
+                                    ),
+                                    TextSpan(
+                                      text: patient.hplLabel,
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF115E59)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                top: McSpace.lg,
+                right: McSpace.lg,
+                child: Material(
+                  color: AppTheme.primarySoft,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () async {
+                      Feedback.forTap(context);
+                      final saved = await showEditProfileSheet(context, patient);
+                      if (saved == true && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Data diri pasien diperbarui'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.edit_outlined, size: 14, color: AppTheme.primaryHover),
+                          SizedBox(width: 4),
+                          Text('Edit',
+                              style: TextStyle(
+                                  fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.primaryHover)),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(name,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.textSecondary)),
-                const SizedBox(height: 2),
-                Text(email, style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primarySoft,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: AppTheme.primaryBorder),
-                  ),
-                  child: Text(
-                    role.toUpperCase(),
-                    style: const TextStyle(
-                        fontSize: 10, fontWeight: FontWeight.w800, color: AppTheme.primaryHover),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: McSpace.lg),
+
+          // ---------- Detailed info list ----------
           McCard(
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                _row(Icons.person_outline, 'Nama', name),
+                _infoRow(Icons.person_outline, 'Nama Lengkap', patient.fullName),
                 _divider(),
-                _row(Icons.mail_outline, 'Email', email),
+                _infoRow(Icons.calendar_today_outlined, 'Umur Pasien',
+                    age != null ? '$age Tahun' : '-'),
                 _divider(),
-                _row(Icons.badge_outlined, 'Peran', role),
+                _infoRow(Icons.location_on_outlined, 'Alamat Domisili', patient.address ?? '-',
+                    multiline: true),
                 _divider(),
-                _row(Icons.verified_user_outlined, 'Status', 'Aktif'),
+                _infoRow(
+                  Icons.phone_outlined,
+                  'Kontak Darurat (Suami / Keluarga)',
+                  patient.emergencyContact != null
+                      ? '${patient.emergencyContact}${patient.emergencyPhone != null ? ' · ${patient.emergencyPhone}' : ''}'
+                      : '-',
+                  iconColor: AppTheme.dangerColor,
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: McSpace.lg),
+
+          // ---------- Daily reminders ----------
           McCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const BrandMark(size: 34),
-                    const SizedBox(width: 10),
-                    const Text('Tentang Aplikasi',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.textSecondary)),
-                  ],
+                const Text('PENGINGAT HARIAN',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .5,
+                        color: AppTheme.textSecondary)),
+                const SizedBox(height: McSpace.md),
+                _reminder(
+                  title: 'Ukur Tekanan Darah Pagi',
+                  subtitle: 'Setiap hari pukul 08:00 WIB',
+                  value: _reminderBp,
+                  onChanged: (v) {
+                    Feedback.forTap(context);
+                    setState(() => _reminderBp = v);
+                    _toast('Pengingat Ukur TD Pagi ${v ? 'diaktifkan' : 'dimatikan'}');
+                  },
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'MaternalCare — sistem informasi pemantauan tanda-tanda vital ibu hamil dan '
-                  'kunjungan ANC. Data tersimpan aman di server dengan sesi terautentikasi (JWT).',
-                  style: TextStyle(fontSize: 11, height: 1.5, color: AppTheme.muted),
+                const Divider(height: 20, color: AppTheme.borderSoft),
+                _reminder(
+                  title: 'Minum Tablet Tambah Darah (Fe)',
+                  subtitle: 'Setiap malam pukul 20:00 WIB',
+                  value: _reminderFe,
+                  onChanged: (v) {
+                    Feedback.forTap(context);
+                    setState(() => _reminderFe = v);
+                    _toast('Pengingat Tablet Fe ${v ? 'diaktifkan' : 'dimatikan'}');
+                  },
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: McSpace.lg),
+
+          // ---------- Education / normal ranges ----------
+          McCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: const [
+                    BrandMark(size: 30),
+                    SizedBox(width: 8),
+                    Text('Panduan Tanda Vital Kehamilan',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.textSecondary)),
+                  ],
+                ),
+                const SizedBox(height: McSpace.sm),
+                const Text(
+                  'Tekanan darah normal 90/60–139/89 mmHg (MAP 65–105), denyut jantung janin '
+                  '110–160 bpm, nadi ibu 60–100 bpm, suhu 36.0–37.5°C, SpO2 ≥96%, laju napas '
+                  '12–24 x/menit, dan Hb ≥11 g/dL. Segera hubungi bidan bila ada keluhan '
+                  'pusing hebat, pandangan kabur, nyeri ulu hati, atau gerakan janin berkurang.',
+                  style: TextStyle(fontSize: 11, height: 1.55, color: AppTheme.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: McSpace.lg),
+
+          // ---------- Logout ----------
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
@@ -116,6 +300,7 @@ class ProfileScreen extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
             onPressed: () {
+              Feedback.forTap(context);
               context.read<AuthProvider>().logout();
               Navigator.pushNamedAndRemoveUntil(context, RouteConstants.login, (_) => false);
             },
@@ -128,20 +313,329 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _row(IconData icon, String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
+  void _toast(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(msg, style: const TextStyle(fontSize: 12)),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(milliseconds: 1800),
+      ));
+  }
+
+  Widget _infoRow(IconData icon, String label, String value,
+      {bool multiline = false, Color iconColor = AppTheme.primaryColor}) {
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 16, color: iconColor),
+          ),
+          const SizedBox(width: McSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.mutedLight)),
+                const SizedBox(height: 1),
+                Text(
+                  value,
+                  maxLines: multiline ? 3 : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textSecondary, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reminder({
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+              const SizedBox(height: 1),
+              Text(subtitle, style: const TextStyle(fontSize: 11, color: AppTheme.mutedLight)),
+            ],
+          ),
+        ),
+        Switch(
+          value: value,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+
+  Widget _divider() =>
+      const Divider(height: 1, color: AppTheme.borderSoft, indent: 14, endIndent: 14);
+}
+
+// ---------------------------------------------------------------
+// Edit Data Diri sheet — android.html #profileModal
+// ---------------------------------------------------------------
+Future<bool?> showEditProfileSheet(BuildContext context, Patient patient) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: const Color(0x801E293B),
+    builder: (_) => _EditProfileSheet(patient: patient),
+  );
+}
+
+class _EditProfileSheet extends StatefulWidget {
+  final Patient patient;
+  const _EditProfileSheet({required this.patient});
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _address;
+  late final TextEditingController _emergencyContact;
+  late final TextEditingController _emergencyPhone;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.patient;
+    _name = TextEditingController(text: p.fullName);
+    _address = TextEditingController(text: p.address ?? '');
+    _emergencyContact = TextEditingController(text: p.emergencyContact ?? '');
+    _emergencyPhone = TextEditingController(text: p.emergencyPhone ?? '');
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _address.dispose();
+    _emergencyContact.dispose();
+    _emergencyPhone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    final provider = context.read<PatientProvider>();
+    final updated = Patient(
+      id: widget.patient.id,
+      nik: widget.patient.nik,
+      fullName: _name.text.trim(),
+      birthDate: widget.patient.birthDate,
+      phone: widget.patient.phone,
+      address: _address.text.trim(),
+      emergencyContact: _emergencyContact.text.trim(),
+      emergencyPhone: _emergencyPhone.text.trim(),
+      gravida: widget.patient.gravida,
+      para: widget.patient.para,
+      hasHypertension: widget.patient.hasHypertension,
+      hasDiabetes: widget.patient.hasDiabetes,
+      bloodType: widget.patient.bloodType,
+      lmpDate: widget.patient.lmpDate,
+      hpl: widget.patient.hpl,
+      trimester: widget.patient.trimester,
+      pregnancyDays: widget.patient.pregnancyDays,
+      status: widget.patient.status,
+    );
+
+    final ok = await provider.updatePatient(widget.patient.id.toString(), updated);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = provider.errorMessage ?? 'Gagal menyimpan perubahan';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(maxHeight: media.size.height * .88),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: AppTheme.mutedLight),
-            const SizedBox(width: 10),
-            Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
-            const Spacer(),
-            Text(value,
-                style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+            Container(
+              margin: const EdgeInsets.only(top: 12, bottom: 8),
+              width: 40,
+              height: 6,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(McSpace.xl, 0, McSpace.lg, McSpace.md),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('Edit Data Diri Pasien',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFFF1F5F9),
+                      foregroundColor: AppTheme.muted,
+                    ),
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: AppTheme.borderSoft),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(McSpace.xl),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_error != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.dangerBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppTheme.dangerBorder),
+                          ),
+                          child: Text(_error!,
+                              style: const TextStyle(fontSize: 12, color: AppTheme.dangerColor)),
+                        ),
+                        const SizedBox(height: McSpace.md),
+                      ],
+                      _label('Nama Lengkap'),
+                      TextFormField(
+                        controller: _name,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        decoration: _dec(),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
+                      ),
+                      const SizedBox(height: McSpace.md),
+                      _label('Alamat Lengkap'),
+                      TextFormField(
+                        controller: _address,
+                        maxLines: 2,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        decoration: _dec(),
+                      ),
+                      const SizedBox(height: McSpace.md),
+                      _label('Kontak Darurat (Nama)'),
+                      TextFormField(
+                        controller: _emergencyContact,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        decoration: _dec(),
+                      ),
+                      const SizedBox(height: McSpace.md),
+                      _label('Nomor Kontak Darurat'),
+                      TextFormField(
+                        controller: _emergencyPhone,
+                        keyboardType: TextInputType.phone,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        decoration: _dec(),
+                      ),
+                      const SizedBox(height: McSpace.xl),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.primaryColor,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                          onPressed: _saving ? null : _save,
+                          child: _saving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Text('Simpan Perubahan',
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                      const SizedBox(height: McSpace.sm),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _dec() => InputDecoration(
+        filled: true,
+        fillColor: const Color(0xFFF8FAFC),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppTheme.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppTheme.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppTheme.primaryColor, width: 1.5),
         ),
       );
 
-  Widget _divider() => Divider(height: 1, color: AppTheme.borderSoft, indent: 14, endIndent: 14);
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(text,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+      );
 }

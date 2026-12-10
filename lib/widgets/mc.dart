@@ -55,31 +55,48 @@ const _redFlagSymptoms = [
   'Gerakan janin berkurang',
 ];
 
-/// Three-tier triage from a monitoring record (monitoring.html rules).
+/// MAP = DBP + (SBP − DBP) / 3 — mean arterial pressure.
+double meanArterialPressure(int? sys, int? dia) {
+  if (sys == null || dia == null || sys <= 0 || dia <= 0) return 0;
+  return dia + (sys - dia) / 3.0;
+}
+
+/// Three-tier obstetric triage, mirroring internal/clinical/triage.go.
+///
+///   MERAH  — hipertensi berat, preeklampsia berat, gawat janin,
+///            demam tinggi, hipoksemia, anemia berat.
+///   KUNING — hipertensi, hipotensi, subfebris, taki/bradikardia,
+///            hipoksemia ringan, laju napas abnormal, anemia, keluhan.
+///   HIJAU  — seluruh parameter dalam rentang normal kehamilan.
 Triase triaseOf(Monitoring? m) {
   if (m == null) return Triase.hijau;
 
-  final sys = m.tekananSistolik ?? 0;
-  final dia = m.tekananDiastolik ?? 0;
-  final hr = m.nadiIbu ?? 0;
-  final temp = m.suhuTubuh ?? 0;
+  final sys = m.bpSystolic ?? 0;
+  final dia = m.bpDiastolic ?? 0;
+  final hr = m.heartRate ?? 0;
+  final temp = m.temperature ?? 0;
   final spo2 = m.spo2 ?? 100;
-  final rr = m.lajuNapas ?? 0;
+  final rr = m.respiratoryRate ?? 0;
   final djj = m.djj ?? 0;
+  final hb = m.hbLevel ?? 0;
+  final map = meanArterialPressure(sys, dia);
 
   final symptoms = m.symptomsList;
   final hasRedFlag = symptoms.any(_redFlagSymptoms.contains);
 
+  // ---- MERAH ----
   if (sys >= 160 ||
       dia >= 110 ||
-      (sys >= 140 && hasRedFlag) ||
+      ((sys >= 140 || dia >= 90) && hasRedFlag) ||
       temp >= 38.5 ||
       spo2 < 94 ||
       (djj > 0 && (djj < 110 || djj > 160)) ||
+      (hb > 0 && hb < 7) ||
       symptoms.contains('Gerakan janin berkurang')) {
     return Triase.merah;
   }
 
+  // ---- KUNING ----
   if ((sys >= 140 && sys < 160) ||
       (dia >= 90 && dia < 110) ||
       (sys > 0 && sys < 90) ||
@@ -88,6 +105,9 @@ Triase triaseOf(Monitoring? m) {
       (hr > 0 && (hr > 100 || hr < 60)) ||
       (spo2 >= 94 && spo2 < 96) ||
       (rr > 0 && (rr > 24 || rr < 12)) ||
+      map >= 105 ||
+      (map > 0 && map < 65) ||
+      (hb > 0 && hb < 11) ||
       symptoms.isNotEmpty) {
     return Triase.kuning;
   }
