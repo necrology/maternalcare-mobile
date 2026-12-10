@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for all release builds: the debug/profile manifests add
+         INTERNET themselves, but the main manifest must declare it too or
+         release APKs cannot reach the API. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="maternalcare"
+        android:label="MaternalCare"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
