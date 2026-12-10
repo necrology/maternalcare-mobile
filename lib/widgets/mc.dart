@@ -152,6 +152,36 @@ class McSpace {
   static const double radiusTile = 12;
 }
 
+/// Brand tile — a teal rounded square with the heart-pulse mark.
+/// Mirrors the canonical markup used on web and the HTML templates:
+/// `w-10 h-10 rounded-xl bg-teal-600 text-white shadow-sm` + heart-pulse.
+class BrandMark extends StatelessWidget {
+  final double size;
+  final bool inverted;
+
+  const BrandMark({super.key, this.size = 40, this.inverted = false});
+
+  double get _radius => size * 0.3;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = inverted ? Colors.white.withValues(alpha: .15) : AppTheme.primaryColor;
+    final fg = inverted ? Colors.white : Colors.white;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(_radius),
+        boxShadow: inverted
+            ? null
+            : const [BoxShadow(color: Color(0x140F172A), blurRadius: 4, offset: Offset(0, 1))],
+      ),
+      child: Icon(Icons.monitor_heart, size: size * 0.5, color: fg),
+    );
+  }
+}
+
 /// Rounded white surface with a hairline border and soft shadow.
 class McCard extends StatelessWidget {
   final Widget child;

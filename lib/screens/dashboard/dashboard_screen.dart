@@ -123,15 +123,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _topBar() {
     return Row(
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: AppTheme.primaryColor,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: const Icon(Icons.monitor_heart, color: Colors.white, size: 20),
-        ),
+        const BrandMark(size: 36),
         const SizedBox(width: 10),
         const Expanded(
           child: Column(
@@ -378,7 +370,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         label: 'Nadi Ibu',
         value: m?.heartRate?.toString() ?? '-',
         unit: 'bpm',
-        icon: Icons.favorite,
+        icon: Icons.monitor_heart,
         warn: hr > 0 && (hr > 100 || hr < 60),
       ),
       VitalTile(

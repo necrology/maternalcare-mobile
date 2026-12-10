@@ -92,12 +92,7 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(color: AppTheme.primarySoft, borderRadius: BorderRadius.circular(10)),
-                      child: const Icon(Icons.favorite, size: 16, color: AppTheme.primaryColor),
-                    ),
+                    const BrandMark(size: 34),
                     const SizedBox(width: 10),
                     const Text('Tentang Aplikasi',
                         style: TextStyle(

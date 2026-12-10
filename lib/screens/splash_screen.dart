@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/services/local_storage.dart';
+import 'package:maternalcare/widgets/mc.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -36,15 +37,7 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .15),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: const Icon(Icons.favorite_rounded, size: 44, color: Colors.white),
-            ),
+            const BrandMark(size: 64, inverted: true),
             const SizedBox(height: 18),
             const Text(
               'MaternalCare',

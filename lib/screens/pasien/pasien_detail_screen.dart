@@ -327,7 +327,7 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
               label: 'Nadi Ibu',
               value: latest?.heartRate?.toString() ?? '-',
               unit: 'bpm',
-              icon: Icons.favorite,
+              icon: Icons.monitor_heart,
               warn: hr > 0 && (hr > 100 || hr < 60),
             ),
             VitalTile(
