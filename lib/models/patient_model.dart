@@ -1,145 +1,155 @@
 import 'dart:convert';
 
-/// Patient model representing a maternal health record
+/// Patient model — mirrors the Go API `patients` table.
 class Patient {
-  final String id;
+  final int id;
   final String nik;
-  final String namaLengkap;
-  final String jenisKelamin;
-  final DateTime? tanggalLahir;
-  final String? noHp;
-  final String? alamat;
-  final String? pendidikan;
-  final String? pekerjaan;
-  final String? agama;
-  final String? golonganDarrah;
-  final String? maritalStatus;
-  final String? spouseName;
-  final String? spbtCode; // Satuan Penyuluhan Tenaga Keluarga Berencana
-  final String? kelurahan;
-  final String? kecamatan;
-  final String? kabupaten;
-  final int? paritas;
-  final int? jumlahKehamilan;
-  final int? jumlahPersalinan;
-  final int? jumlahAnakHidup;
-  final String? riwayatAbortus;
-  final String? hpht; // Hari Pertama Haid Terakhir
-  final String? hpl;  // Tanggal Perkiraan Persalinan
-  final double? tinggiFundus;
-  final String? status; // aktif, selesai, melahirkan
+  final String fullName;      // nama_lengkap (legacy getter)
+  final DateTime? birthDate;
+  final String? phone;
+  final String? address;
+  final String? emergencyContact;
+  final String? emergencyPhone;
+  final int gravida;
+  final int para;
+  final bool hasHypertension;
+  final bool hasDiabetes;
+  final String? bloodType;
+  final DateTime? lmpDate;
+  final DateTime? hpl;
+  final int? trimester;
+  final int? pregnancyDays;
+  final String status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
   Patient({
-    this.id = '',
+    this.id = 0,
     this.nik = '',
-    this.namaLengkap = '',
-    this.jenisKelamin = '',
-    this.tanggalLahir,
-    this.noHp,
-    this.alamat,
-    this.pendidikan,
-    this.pekerjaan,
-    this.agama,
-    this.golonganDarrah,
-    this.maritalStatus,
-    this.spouseName,
-    this.spbtCode,
-    this.kelurahan,
-    this.kecamatan,
-    this.kabupaten,
-    this.paritas,
-    this.jumlahKehamilan,
-    this.jumlahPersalinan,
-    this.jumlahAnakHidup,
-    this.riwayatAbortus,
-    this.hpht,
+    this.fullName = '',
+    this.birthDate,
+    this.phone,
+    this.address,
+    this.emergencyContact,
+    this.emergencyPhone,
+    this.gravida = 0,
+    this.para = 0,
+    this.hasHypertension = false,
+    this.hasDiabetes = false,
+    this.bloodType,
+    this.lmpDate,
     this.hpl,
-    this.tinggiFundus,
+    this.trimester,
+    this.pregnancyDays,
     this.status = 'aktif',
     this.createdAt,
     this.updatedAt,
   });
 
   factory Patient.fromJson(Map<String, dynamic> json) => Patient(
-        id: json['id']?.toString() ?? '',
-        nik: json['nik'] ?? '',
-        namaLengkap: json['nama_lengkap'] ?? '',
-        jenisKelamin: json['jenis_kelamin'] ?? '',
-        tanggalLahir: _parseDate(json['tanggal_lahir']),
-        noHp: json['no_hp'],
-        alamat: json['alamat'],
-        pendidikan: json['pendidikan'],
-        pekerjaan: json['pekerjaan'],
-        agama: json['agama'],
-        golonganDarrah: json['golongan_darah'],
-        maritalStatus: json['marital_status'],
-        spouseName: json['spouse_name'],
-        spbtCode: json['spbt_code'],
-        kelurahan: json['kelurahan'],
-        kecamatan: json['kecamatan'],
-        kabupaten: json['kabupaten'],
-        paritas: _toInt(json['paritas']),
-        jumlahKehamilan: _toInt(json['jumlah_kehamilan']),
-        jumlahPersalinan: _toInt(json['jumlah_persalinan']),
-        jumlahAnakHidup: _toInt(json['jumlah_anak_hidup']),
-        riwayatAbortus: json['riwayat_abortus'],
-        hpht: json['hpht'],
-        hpl: json['hpl'],
-        tinggiFundus: _toDouble(json['tinggi_fundus']),
-        status: json['status'] ?? 'aktif',
+        id: _toInt(json['id']) ?? 0,
+        nik: (json['nik'] ?? '').toString(),
+        fullName: (json['full_name'] ?? json['nama_lengkap'] ?? '').toString(),
+        birthDate: _parseDate(json['birth_date']),
+        phone: json['phone'] ?? json['no_hp'],
+        address: json['address'] ?? json['alamat'],
+        emergencyContact: json['emergency_contact'],
+        emergencyPhone: json['emergency_phone'],
+        gravida: _toInt(json['gravida']) ?? 0,
+        para: _toInt(json['para']) ?? 0,
+        hasHypertension: json['has_hypertension'] == true,
+        hasDiabetes: json['has_diabetes'] == true,
+        bloodType: json['blood_type'],
+        lmpDate: _parseDate(json['lmp_date']),
+        hpl: _parseDate(json['hpl']),
+        trimester: _toInt(json['trimester']),
+        pregnancyDays: _toInt(json['pregnancy_days']),
+        status: (json['status'] ?? 'aktif').toString(),
         createdAt: _parseDate(json['created_at']),
         updatedAt: _parseDate(json['updated_at']),
       );
 
+  /// Payload accepted by POST/PUT /pasien.
   Map<String, dynamic> toJson() => {
-        'id': id,
         'nik': nik,
-        'nama_lengkap': namaLengkap,
-        'jenis_kelamin': jenisKelamin,
-        if (tanggalLahir != null) 'tanggal_lahir': tanggalLahir!.toIso8601String(),
-        'no_hp': noHp,
-        'alamat': alamat,
-        'pendidikan': pendidikan,
-        'pekerjaan': pekerjaan,
-        'agama': agama,
-        'golongan_darah': golonganDarrah,
-        'marital_status': maritalStatus,
-        'spouse_name': spouseName,
-        'spbt_code': spbtCode,
-        'kelurahan': kelurahan,
-        'kecamatan': kecamatan,
-        'kabupaten': kabupaten,
-        'paritas': paritas,
-        'jumlah_kehamilan': jumlahKehamilan,
-        'jumlah_persalinan': jumlahPersalinan,
-        'jumlah_anak_hidup': jumlahAnakHidup,
-        'riwayat_abortus': riwayatAbortus,
-        'hpht': hpht,
-        'hpl': hpl,
-        'tinggi_fundus': tinggiFundus,
-        'status': status,
-        if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
-        if (updatedAt != null) 'updated_at': updatedAt!.toIso8601String(),
+        'full_name': fullName,
+        if (birthDate != null) 'birth_date': _isoDate(birthDate!),
+        if (phone != null) 'phone': phone,
+        if (address != null) 'address': address,
+        if (emergencyContact != null) 'emergency_contact': emergencyContact,
+        if (emergencyPhone != null) 'emergency_phone': emergencyPhone,
+        'gravida': gravida,
+        'para': para,
+        'has_hypertension': hasHypertension,
+        'has_diabetes': hasDiabetes,
+        if (bloodType != null) 'blood_type': bloodType,
+        if (lmpDate != null) 'lmp_date': _isoDate(lmpDate!),
       };
 
-  String get trimester {
-    if (hpht == null || hpht!.isEmpty) return '-';
-    final hphtDate = DateTime.tryParse(hpht!);
-    if (hphtDate == null) return '-';
-    final weeks = DateTime.now().difference(hphtDate).inDays ~/ 7;
-    if (weeks < 13) return 'Trimester 1';
-    if (weeks < 28) return 'Trimester 2';
-    return 'Trimester 3';
+  // ---------- Convenience getters used by the UI ----------
+  String get namaLengkap => fullName;
+  String? get noHp => phone;
+  String? get alamat => address;
+  String? get golonganDarrah => bloodType;
+
+  int get weeks {
+    if (pregnancyDays != null) return pregnancyDays! ~/ 7;
+    if (lmpDate != null) return DateTime.now().difference(lmpDate!).inDays ~/ 7;
+    return 0;
   }
 
+  int get trimesterValue {
+    if (trimester != null) return trimester!;
+    if (weeks <= 13) return 1;
+    if (weeks <= 26) return 2;
+    return 3;
+  }
+
+  String get hplLabel {
+    if (hpl == null) return '-';
+    return '${hpl!.day} ${_monthShort(hpl!.month)} ${hpl!.year}';
+  }
+
+  bool get highRisk => hasHypertension || hasDiabetes;
+
+  Patient copyWith({String? nik, String? fullName, String? phone, String? address}) => Patient(
+        id: id,
+        nik: nik ?? this.nik,
+        fullName: fullName ?? this.fullName,
+        birthDate: birthDate,
+        phone: phone ?? this.phone,
+        address: address ?? this.address,
+        emergencyContact: emergencyContact,
+        emergencyPhone: emergencyPhone,
+        gravida: gravida,
+        para: para,
+        hasHypertension: hasHypertension,
+        hasDiabetes: hasDiabetes,
+        bloodType: bloodType,
+        lmpDate: lmpDate,
+        hpl: hpl,
+        trimester: trimester,
+        pregnancyDays: pregnancyDays,
+        status: status,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+      );
+
   @override
-  String toString() => 'Patient($namaLengkap, $nik)';
+  String toString() => 'Patient($fullName, $nik)';
+
+  static String _monthShort(int m) => const [
+        'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+        'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+      ][(m - 1).clamp(0, 11)];
+
+  static String _isoDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   static DateTime? _parseDate(dynamic value) {
     if (value is String && value.isNotEmpty) {
-      return DateTime.tryParse(value);
+      final parsed = DateTime.tryParse(value);
+      if (parsed != null && parsed.year >= 1900) return parsed;
     }
     return null;
   }
@@ -147,19 +157,14 @@ class Patient {
   static int? _toInt(dynamic value) {
     if (value == null) return null;
     if (value is int) return value;
-    if (value is String) return int.tryParse(value);
     if (value is double) return value.toInt();
-    return null;
-  }
-
-  static double? _toDouble(dynamic value) {
-    if (value == null) return null;
-    if (value is double) return value;
-    if (value is String) return double.tryParse(value);
-    if (value is int) return value.toDouble();
+    if (value is String) return int.tryParse(value);
     return null;
   }
 }
+
+/// Alias retained for older screen imports.
+typedef PatientModel = Patient;
 
 List<Patient> patientsFromJson(String str) =>
     List<Patient>.from(json.decode(str).map((x) => Patient.fromJson(x)));

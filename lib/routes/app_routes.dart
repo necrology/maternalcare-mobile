@@ -36,7 +36,10 @@ class RouteConstants {
           builder: (_) => const PasienDetailScreen(),
           settings: settings,
         ),
-    tambahPasien: (_) => MaterialPageRoute(builder: (_) => const TambahPasienScreen()),
+    tambahPasien: (settings) => MaterialPageRoute(
+          builder: (_) => const TambahPasienScreen(),
+          settings: settings,
+        ),
     monitoringList: (_) => MaterialPageRoute(builder: (_) => const MonitoringScreen()),
     tambahMonitoring: (settings) => MaterialPageRoute(
           builder: (_) => const TambahMonitoringScreen(),

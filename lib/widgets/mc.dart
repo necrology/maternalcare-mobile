@@ -1,0 +1,281 @@
+import 'package:flutter/material.dart';
+import 'package:maternalcare/constants/app_theme.dart';
+import 'package:maternalcare/models/monitoring_model.dart';
+import 'package:maternalcare/models/patient_model.dart';/// Triase labels, mirroring getStatus() in monitoring.html.
+enum Triase { merah, kuning, hijau }
+
+extension TriaseX on Triase {
+  bool get isDanger => this == Triase.merah;
+  bool get isWarn => this == Triase.kuning;
+
+  String get label => switch (this) {
+        Triase.merah => 'MERAH',
+        Triase.kuning => 'KUNING',
+        Triase.hijau => 'HIJAU',
+      };
+
+  String get longLabel => switch (this) {
+        Triase.merah => 'MERAH • Bahaya',
+        Triase.kuning => 'KUNING • Waspada',
+        Triase.hijau => 'HIJAU • Normal',
+      };
+
+  Color get fg => switch (this) {
+        Triase.merah => const Color(0xFFBE123C),
+        Triase.kuning => const Color(0xFFB45309),
+        Triase.hijau => const Color(0xFF047857),
+      };
+
+  Color get bg => switch (this) {
+        Triase.merah => AppTheme.dangerBg,
+        Triase.kuning => AppTheme.warnBg,
+        Triase.hijau => AppTheme.okBg,
+      };
+
+  Color get borderColor => switch (this) {
+        Triase.merah => AppTheme.dangerBorder,
+        Triase.kuning => AppTheme.warnBorder,
+        Triase.hijau => AppTheme.okBorder,
+      };
+
+  Color get dot => switch (this) {
+        Triase.merah => AppTheme.dangerColor,
+        Triase.kuning => AppTheme.warnColor,
+        Triase.hijau => AppTheme.okColor,
+      };
+}
+
+const _redFlagSymptoms = [
+  'Pusing hebat',
+  'Pandangan kabur',
+  'Nyeri ulu hati',
+  'Gerakan janin berkurang',
+];
+
+/// Three-tier triage from a monitoring record (monitoring.html rules).
+Triase triaseOf(Monitoring? m) {
+  if (m == null) return Triase.hijau;
+
+  final sys = m.tekananSistolik ?? 0;
+  final dia = m.tekananDiastolik ?? 0;
+  final hr = m.nadiIbu ?? 0;
+  final temp = m.suhuTubuh ?? 0;
+  final spo2 = m.spo2 ?? 100;
+  final rr = m.lajuNapas ?? 0;
+  final djj = m.djj ?? 0;
+
+  final symptoms = m.symptomsList;
+  final hasRedFlag = symptoms.any(_redFlagSymptoms.contains);
+
+  if (sys >= 160 ||
+      dia >= 110 ||
+      (sys >= 140 && hasRedFlag) ||
+      temp >= 38.5 ||
+      spo2 < 94 ||
+      (djj > 0 && (djj < 110 || djj > 160)) ||
+      symptoms.contains('Gerakan janin berkurang')) {
+    return Triase.merah;
+  }
+
+  if ((sys >= 140 && sys < 160) ||
+      (dia >= 90 && dia < 110) ||
+      (sys > 0 && sys < 90) ||
+      (dia > 0 && dia < 60) ||
+      temp >= 37.6 ||
+      (hr > 0 && (hr > 100 || hr < 60)) ||
+      (spo2 >= 94 && spo2 < 96) ||
+      (rr > 0 && (rr > 24 || rr < 12)) ||
+      symptoms.isNotEmpty) {
+    return Triase.kuning;
+  }
+
+  return Triase.hijau;
+}
+
+/// Small pill badge: dot + label.
+class TriaseBadge extends StatelessWidget {
+  final Triase triase;
+  final bool long;
+  const TriaseBadge({super.key, required this.triase, this.long = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: triase.bg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: triase.borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: triase.dot, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            long ? triase.longLabel : triase.label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: triase.fg,
+              letterSpacing: .3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rounded white surface with a hairline border and soft shadow.
+class McCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? borderColor;
+  final double radius;
+  final VoidCallback? onTap;
+
+  const McCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.borderColor,
+    this.radius = 16,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: borderColor ?? AppTheme.borderSoft),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0F0F172A), blurRadius: 4, offset: Offset(0, 1)),
+        ],
+      ),
+      child: child,
+    );
+
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(radius),
+        onTap: onTap,
+        child: content,
+      ),
+    );
+  }
+}
+
+/// Compact vital-sign tile (label + value + unit), warns in rose when abnormal.
+class VitalTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final String unit;
+  final IconData icon;
+  final bool warn;
+
+  const VitalTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.icon,
+    this.warn = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: warn ? const Color(0xFFFDA4AF) : AppTheme.borderSoft),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0F0F172A), blurRadius: 4, offset: Offset(0, 1)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ),
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: warn ? AppTheme.dangerBg : AppTheme.primarySoft,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  icon,
+                  size: 14,
+                  color: warn ? AppTheme.dangerColor : AppTheme.primaryColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: warn ? AppTheme.dangerColor : AppTheme.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+              Text(
+                unit,
+                style: const TextStyle(fontSize: 10, color: AppTheme.mutedLight),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Two-letter avatar derived from a patient name.
+String initialsOf(String name) {
+  final cleaned = name.replaceFirst(RegExp(r'^(Ny\.|Ibu)\s+', caseSensitive: false), '');
+  final parts = cleaned.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2);
+  return parts.map((p) => p[0]).join().toUpperCase();
+}
+
+/// Pregnancy progress helper — weeks + trimester.
+int weeksOf(Patient? p) => p?.weeks ?? 0;
+
+String trimesterLabel(int weeks) {
+  if (weeks <= 13) return 'Trimester 1';
+  if (weeks <= 26) return 'Trimester 2';
+  return 'Trimester 3';
+}

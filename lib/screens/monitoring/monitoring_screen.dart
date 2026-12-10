@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:maternalcare/models/monitoring_model.dart' show MonitoringRecord;
+import 'package:maternalcare/constants/app_theme.dart';
+import 'package:maternalcare/models/monitoring_model.dart';
 import 'package:maternalcare/providers/patient_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
-import 'package:maternalcare/widgets/empty_state.dart';
+import 'package:maternalcare/services/api_service.dart';
+import 'package:maternalcare/widgets/mc.dart';
+import 'package:provider/provider.dart';
 
+/// "Riwayat" tab — aggregated visit timeline with triage filters.
 class MonitoringScreen extends StatefulWidget {
   const MonitoringScreen({super.key});
 
@@ -12,110 +15,291 @@ class MonitoringScreen extends StatefulWidget {
   State<MonitoringScreen> createState() => _MonitoringScreenState();
 }
 
-class _MonitoringScreenState extends State<MonitoringScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _MonitoringScreenState extends State<MonitoringScreen> {
+  final ApiService _api = ApiService();
+  List<_Visit> _visits = [];
+  bool _loading = true;
+  String? _error;
+  String _filter = 'Semua';
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _load();
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final provider = context.read<PatientProvider>();
+      if (provider.patients.isEmpty) await provider.fetchPatients();
 
-  // Mock ANC visits data
-  final List<Map<String, dynamic>> _mockVisits = [
-    {'id': '1', 'bulanKe': 2, 'bp': '110/70', 'bb': 52.0, 'fhr': 140, 'tfu': null, 'imunisasiTT': 'Belum', 'tabletBesi': '0', 'keluhan': '-',},
-    {'id': '2', 'bulanKe': 3, 'bp': '112/72', 'bb': 53.5, 'fhr': 145, 'tfu': 15, 'imunisasiTT': 'Ke-1', 'tabletBesi': '14', 'keluhan': 'Mual ringan'},
-    {'id': '3', 'bulanKe': 5, 'bp': '118/76', 'bb': 56.0, 'fhr': 142, 'tfu': 22, 'immunisasiTT': 'Ke-1', 'tabletBesi': '28', 'keluhan': '-'},
-    {'id': '4', 'bulanKe': 7, 'bp': '116/74', 'bb': 59.0, 'fhr': 148, 'tfu': 28, 'immunisasiTT': 'Ke-2', 'tabletBesi': '28', 'keluhan': 'Nyeri punggung'},
-  ];
+      final all = <_Visit>[];
+      for (final p in provider.patients) {
+        final res = await _api.get('/pasien/${p.id}/monitoring');
+        if (res.data is Map && (res.data as Map)['data'] is List) {
+          for (final e in ((res.data as Map)['data'] as List)) {
+            if (e is Map<String, dynamic>) {
+              all.add(_Visit(Monitoring.fromJson(e), p.fullName));
+            }
+          }
+        }
+      }
+      all.sort((a, b) => b.monitoring.visitDate.compareTo(a.monitoring.visitDate));
+      if (!mounted) return;
+      setState(() {
+        _visits = all;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Tidak dapat memuat riwayat';
+        _loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final trimesterFilter = _tabController.index;
-    final filtered = _mockVisits.where((v) {
-      final trimester = (v['bulanKe'] ~/ 2) + 1;
-      return trimesterFilter == 2 || trimester <= trimesterFilter + 1;
-    }).toList();
+    final filtered = _filter == 'Semua'
+        ? _visits
+        : _visits.where((v) => triaseOf(v.monitoring).label == _filter).toList();
+
+    final counts = {
+      'Merah': _visits.where((v) => triaseOf(v.monitoring) == Triase.merah).length,
+      'Kuning': _visits.where((v) => triaseOf(v.monitoring) == Triase.kuning).length,
+      'Hijau': _visits.where((v) => triaseOf(v.monitoring) == Triase.hijau).length,
+    };
 
     return Scaffold(
+      backgroundColor: AppTheme.bg,
       appBar: AppBar(
-        title: const Text('Monitoring ANC'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [Tab(text: 'Semua'), Tab(text: 'Trimester 1'), Tab(text: 'Trimester 2'), Tab(text: 'Trimester 3')],
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 2,
+        title: const Text(
+          'Riwayat Kunjungan',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
         ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: List.generate(4, (idx) {
-          final visits = idx == 0 ? _mockVisits : _mockVisits.where((v) => (v['bulanKe'] ~/ 2) + 1 == idx + 1).toList();
-          if (visits.isEmpty) {
-            return const EmptyState(title: 'Tidak ada kunjungan pada periode ini');
-          }
-          return ListView.builder(
-            itemCount: visits.length,
-            itemBuilder: (context, index) {
-              final visit = visits[index];
-              return _buildVisitCard(context, visit);
-            },
-          );
-        }),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.pushNamed(context, RouteConstants.tambahMonitoring),
-        icon: const Icon(Icons.local_hospital),
-        label: const Text('Kunjungan Baru'),
-      ),
-    );
-  }
-
-  Widget _buildVisitCard(BuildContext context, Map<String, dynamic> visit) {
-    final trimester = (visit['bulanKe'] ~/ 2) + 1;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ExpansionTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-          child: Text('${visit['bulanKe']}', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
-        ),
-        title: Text('Kunjungan ke-${visit['bulanKe']}'),
-        subtitle: Text('Trimester $trimester • BP: ${visit['bp']}'),
-        trailing: Chip(label: Text('${visit['bulanKe']} bulan')),
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(
-              spacing: 16, runSpacing: 12,
-              children: [
-                _metricRow('Tekanan Darah', visit['bp']),
-                _metricRow('Berat Badan', '${visit['bb']} kg'),
-                _metricRow('NJJA', '${visit['fhr']} ctx/min'),
-                if (visit['tfu'] != null) _metricRow('Tinggi Fundus', '${visit['tfu']} cm'),
-                _metricRow('Imunisasi TT', visit['imunisasiTT']),
-                _metricRow('Tablet Besi', '${visit['tabletBesi']} tablet'),
-                if (visit['keluhan'] != '-') _metricRow('Keluhan', visit['keluhan']),
-              ],
-            ),
-          ),
+        actions: [
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh, color: AppTheme.muted)),
         ],
-        onExpansionChanged: (expanded) {},
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor))
+          : RefreshIndicator(
+              onRefresh: _load,
+              color: AppTheme.primaryColor,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  // KPI row
+                  Row(
+                    children: [
+                      _kpi('Total', _visits.length, AppTheme.textSecondary, AppTheme.bg),
+                      const SizedBox(width: 8),
+                      _kpi('Merah', counts['Merah']!, AppTheme.dangerColor, AppTheme.dangerBg),
+                      const SizedBox(width: 8),
+                      _kpi('Kuning', counts['Kuning']!, AppTheme.warnColor, AppTheme.warnBg),
+                      const SizedBox(width: 8),
+                      _kpi('Hijau', counts['Hijau']!, const Color(0xFF047857), AppTheme.okBg),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Filter chips
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: ['Semua', 'Merah', 'Kuning', 'Hijau'].map((f) {
+                        final active = _filter == f;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: GestureDetector(
+                            onTap: () => setState(() => _filter = f),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: active ? AppTheme.primaryColor : Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: active ? AppTheme.primaryColor : AppTheme.border),
+                              ),
+                              child: Text(
+                                f,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: active ? Colors.white : AppTheme.muted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (_error != null) ...[
+                    _errorNote(_error!),
+                    const SizedBox(height: 12),
+                  ],
+
+                  if (filtered.isEmpty)
+                    McCard(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.assignment_outlined, size: 44, color: AppTheme.mutedLight),
+                          const SizedBox(height: 10),
+                          Text(
+                            _visits.isEmpty ? 'Belum ada kunjungan' : 'Tidak ada data $_filter',
+                            style: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text('Catat kunjungan dari tab pasien.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                        ],
+                      ),
+                    )
+                  else
+                    ...filtered.map((v) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _visitCard(v),
+                        )),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _visitCard(_Visit v) {
+    final m = v.monitoring;
+    final t = triaseOf(m);
+    final symptoms = m.symptomsList;
+
+    return McCard(
+      onTap: () => Navigator.pushNamed(
+        context,
+        RouteConstants.pasienDetail,
+        arguments: m.patientId.toString(),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  v.patientName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
+                ),
+              ),
+              TriaseBadge(triase: t),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text('${_fmtDate(m.visitDate)} · UK ${m.gestationalWeek} mgg',
+              style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _cell('TD (mmHg)', '${m.bpSystolic ?? '-'}/${m.bpDiastolic ?? '-'}'),
+              const SizedBox(width: 8),
+              _cell('DJJ (bpm)', '${m.djj ?? '-'}'),
+              const SizedBox(width: 8),
+              _cell('Nadi / Suhu', '${m.heartRate ?? '-'} / ${m.temperature?.toString() ?? '-'}°'),
+            ],
+          ),
+          if (symptoms.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: symptoms
+                  .map((s) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppTheme.dangerBg,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppTheme.dangerBorder),
+                        ),
+                        child: Text(s,
+                            style: const TextStyle(
+                                fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.dangerColor)),
+                      ))
+                  .toList(),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _metricRow(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-        Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-      ],
-    );
-  }
+  Widget _kpi(String label, int value, Color fg, Color bg) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+          child: Column(
+            children: [
+              Text('$value', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: fg)),
+              Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: fg.withValues(alpha: .8))),
+            ],
+          ),
+        ),
+      );
+
+  Widget _cell(String label, String value) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: BoxDecoration(color: AppTheme.bg, borderRadius: BorderRadius.circular(9)),
+          child: Column(
+            children: [
+              Text(label, style: const TextStyle(fontSize: 9, color: AppTheme.mutedLight)),
+              const SizedBox(height: 1),
+              Text(value,
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.textSecondary)),
+            ],
+          ),
+        ),
+      );
+
+  Widget _errorNote(String msg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.dangerBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.dangerBorder),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline, size: 16, color: AppTheme.dangerColor),
+            const SizedBox(width: 8),
+            Expanded(child: Text(msg, style: const TextStyle(fontSize: 12, color: AppTheme.dangerColor))),
+          ],
+        ),
+      );
+}
+
+class _Visit {
+  final Monitoring monitoring;
+  final String patientName;
+  _Visit(this.monitoring, this.patientName);
+}
+
+String _fmtDate(DateTime d) {
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return '${d.day} ${m[d.month - 1]} ${d.year}';
 }

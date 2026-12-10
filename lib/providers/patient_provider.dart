@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:maternalcare/models/monitoring_model.dart';
 import 'package:maternalcare/models/patient_model.dart' show Patient, patientsFromJson, patientsToJson;
 import 'package:maternalcare/services/api_service.dart';
 
@@ -139,6 +140,22 @@ class PatientProvider extends ChangeNotifier {
         _setError(_messageOf(response.data, 'Gagal menghapus pasien'));
         return false;
       }
+    } catch (e) {
+      _setError('Tidak dapat terhubung ke server');
+      return false;
+    }
+  }
+
+  /// Records a new ANC visit for the given patient.
+  Future<bool> createMonitoring(String patientId, Monitoring record) async {
+    try {
+      final response = await _apiService.post(
+        '/pasien/$patientId/monitoring',
+        data: record.toJson(),
+      );
+      if (response.statusCode == 200 || response.statusCode == 201) return true;
+      _setError(_messageOf(response.data, 'Gagal menyimpan kunjungan'));
+      return false;
     } catch (e) {
       _setError('Tidak dapat terhubung ke server');
       return false;
