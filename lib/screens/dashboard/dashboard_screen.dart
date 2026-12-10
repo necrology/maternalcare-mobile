@@ -701,19 +701,19 @@ class _VitalCard extends StatelessWidget {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
+      elevation: warn ? 0 : 1,
+      shadowColor: const Color(0x140F172A),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: warn ? const Color(0xFFFDA4AF) : AppTheme.borderSoft,
             ),
-            boxShadow: warn
-                ? const [BoxShadow(color: Color(0x1AFFE4E6), spreadRadius: 1)]
-                : const [BoxShadow(color: Color(0x0F0F172A), blurRadius: 4, offset: Offset(0, 1))],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

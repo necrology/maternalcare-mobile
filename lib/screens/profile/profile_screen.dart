@@ -37,6 +37,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final age = patient.birthDate != null && patient.birthDate!.year > 1900
         ? DateTime.now().difference(patient.birthDate!).inDays ~/ 365
         : null;
+    final bloodType = _clean(patient.bloodType);
+    final address = _clean(patient.address);
+    final emergencyName = _clean(patient.emergencyContact);
+    final emergencyPhone = _clean(patient.emergencyPhone);
+    final emergency = [
+      if (emergencyName != null) emergencyName,
+      if (emergencyPhone != null) emergencyPhone,
+    ].join(' · ');
 
     return RefreshIndicator(
       color: AppTheme.primaryColor,
@@ -81,7 +89,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Kehamilan G${patient.gravida}P${patient.para} • Gol. Darah ${patient.bloodType ?? '-'}',
+                      'Kehamilan G${patient.gravida}P${patient.para} • Gol. Darah ${bloodType ?? '-'}',
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.muted),
                     ),
                     const SizedBox(height: McSpace.lg),
@@ -208,15 +216,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _infoRow(Icons.calendar_today_outlined, 'Umur Pasien',
                     age != null ? '$age Tahun' : '-'),
                 _divider(),
-                _infoRow(Icons.location_on_outlined, 'Alamat Domisili', patient.address ?? '-',
+                _infoRow(Icons.location_on_outlined, 'Alamat Domisili', address ?? '-',
                     multiline: true),
                 _divider(),
                 _infoRow(
                   Icons.phone_outlined,
                   'Kontak Darurat (Suami / Keluarga)',
-                  patient.emergencyContact != null
-                      ? '${patient.emergencyContact}${patient.emergencyPhone != null ? ' · ${patient.emergencyPhone}' : ''}'
-                      : '-',
+                  emergency.isEmpty ? '-' : emergency,
                   iconColor: AppTheme.dangerColor,
                 ),
               ],
@@ -638,4 +644,13 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
         child: Text(text,
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
       );
+}
+
+/// Trims a nullable string for display; blank/"." placeholders become null so
+/// the UI renders a clean "-" instead of a stray dot.
+String? _clean(String? v) {
+  if (v == null) return null;
+  final t = v.trim();
+  if (t.isEmpty || t == '.') return null;
+  return t;
 }
