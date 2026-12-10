@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
+import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -70,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   child: const Icon(Icons.favorite_rounded, size: 36, color: Colors.white),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: McSpace.lg),
                 const Text(
                   'MaternalCare',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.textSecondary),
@@ -80,7 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   'Masuk ke dashboard monitoring TTV',
                   style: TextStyle(fontSize: 12, color: AppTheme.muted),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: McSpace.xxl),
 
                 Form(
                   key: _formKey,
@@ -97,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: McSpace.md),
                       _input(
                         controller: _password,
                         label: 'Kata Sandi',
@@ -114,7 +115,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         validator: (v) =>
                             (v == null || v.isEmpty) ? 'Kata sandi wajib diisi' : null,
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: McSpace.xl),
                       FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.primaryColor,
@@ -135,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: McSpace.lg),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

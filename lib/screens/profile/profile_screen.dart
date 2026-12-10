@@ -29,7 +29,7 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: McSpace.page,
         children: [
           McCard(
             child: Column(

@@ -90,25 +90,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: _loading
               ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor))
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  padding: McSpace.page,
                   children: [
                     _topBar(),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: McSpace.xl),
                     if (_patient == null)
                       _emptyState()
                     else ...[
                       _patientBanner(),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: McSpace.md),
                       _statusCard(triase),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: McSpace.xl),
                       _vitalsSection(latest),
                       if (_visits.length > 1) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: McSpace.xl),
                         _trendCard(),
                       ],
                     ],
                     if (_error != null) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: McSpace.md),
                       _errorBanner(_error!),
                     ],
                   ],
@@ -171,7 +171,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             child: const Icon(Icons.person_add_alt_1, color: AppTheme.primaryColor, size: 26),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: McSpace.lg),
           const Text(
             'Belum ada pasien',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
@@ -328,7 +328,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: McSpace.md),
           Divider(color: triase.fg.withValues(alpha: .12), height: 1),
           const SizedBox(height: 8),
           Row(
@@ -470,7 +470,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: McSpace.md),
           SizedBox(
             height: 110,
             child: Row(

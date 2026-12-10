@@ -162,7 +162,7 @@ class _TambahPasienScreenState extends State<TambahPasienScreen> {
           children: [
             if (_error != null) ...[
               _errorNote(_error!),
-              const SizedBox(height: 12),
+              const SizedBox(height: McSpace.md),
             ],
             _section('Identitas', [
               _field('NIK', _nik,
@@ -173,11 +173,11 @@ class _TambahPasienScreenState extends State<TambahPasienScreen> {
                     if (v.trim().length != 16) return 'NIK harus 16 digit';
                     return null;
                   }),
-              const SizedBox(height: 12),
+              const SizedBox(height: McSpace.md),
               _field('Nama Lengkap', _name,
                   hint: 'Ny. Dewi Kartika',
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null),
-              const SizedBox(height: 12),
+              const SizedBox(height: McSpace.md),
               Row(
                 children: [
                   Expanded(child: _dateField('Tanggal Lahir', _birthDate, () => _pickDate(forLmp: false))),
@@ -185,10 +185,10 @@ class _TambahPasienScreenState extends State<TambahPasienScreen> {
                   Expanded(child: _field('No. Telepon', _phone, hint: '08xxxxxxxxxx', keyboard: TextInputType.phone)),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: McSpace.md),
               _field('Alamat', _address, hint: 'Alamat domisili', maxLines: 2),
             ]),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _section('Kontak Darurat', [
               Row(
                 children: [
@@ -198,7 +198,7 @@ class _TambahPasienScreenState extends State<TambahPasienScreen> {
                 ],
               ),
             ]),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _section('Data Obstetri', [
               Row(
                 children: [
@@ -207,7 +207,7 @@ class _TambahPasienScreenState extends State<TambahPasienScreen> {
                   Expanded(child: _counter('Para', _para, (v) => setState(() => _para = v))),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: McSpace.md),
               Row(
                 children: [
                   Expanded(child: _bloodTypeDropdown()),
@@ -216,7 +216,7 @@ class _TambahPasienScreenState extends State<TambahPasienScreen> {
                 ],
               ),
             ]),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _section('Riwayat Risiko', [
               Wrap(
                 spacing: 10,
@@ -229,7 +229,7 @@ class _TambahPasienScreenState extends State<TambahPasienScreen> {
                 ],
               ),
             ]),
-            const SizedBox(height: 24),
+            const SizedBox(height: McSpace.xxl),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.primaryColor,
@@ -277,7 +277,7 @@ class _TambahPasienScreenState extends State<TambahPasienScreen> {
                 color: AppTheme.mutedLight,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: McSpace.md),
             ...children,
           ],
         ),

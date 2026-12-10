@@ -165,7 +165,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
           children: [
             if (_error != null) ...[
               _errorNote(_error!),
-              const SizedBox(height: 12),
+              const SizedBox(height: McSpace.md),
             ],
             if (t == Triase.merah)
               _banner('Perhatian: Parameter menunjukkan risiko bahaya. Segera koordinasikan rujukan.')
@@ -173,7 +173,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
               _banner('Beberapa nilai di luar rentang ideal — status waspada.')
             else
               const SizedBox.shrink(),
-            if (t != Triase.hijau) const SizedBox(height: 12),
+            if (t != Triase.hijau) const SizedBox(height: McSpace.md),
 
             _section('Informasi Kunjungan', [
               Row(
@@ -186,7 +186,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
                 ],
               ),
             ]),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _section('Tanda-Tanda Vital', [
               Row(
                 children: [
@@ -195,7 +195,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
                   Expanded(child: _num('Diastolik', _dia, hint: '80', suffix: 'Dia')),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: McSpace.md),
               Row(
                 children: [
                   Expanded(child: _num('Nadi', _hr, hint: '84', suffix: 'bpm')),
@@ -203,7 +203,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
                   Expanded(child: _num('Suhu', _temp, hint: '36.6', suffix: '°C', decimal: true)),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: McSpace.md),
               Row(
                 children: [
                   Expanded(child: _num('Napas', _rr, hint: '20', suffix: 'x/m')),
@@ -212,7 +212,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
                 ],
               ),
             ]),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _section('Janin & Pemeriksaan', [
               Row(
                 children: [
@@ -224,7 +224,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
                 ],
               ),
             ]),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _section('Keluhan Penyerta', [
               Wrap(
                 spacing: 8,
@@ -260,7 +260,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
                 }).toList(),
               ),
             ]),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _section('Catatan', [
               TextFormField(
                 controller: _notes,
@@ -269,7 +269,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
                 decoration: _decoration('Misal: istirahat cukup, gerakan janin aktif…'),
               ),
             ]),
-            const SizedBox(height: 24),
+            const SizedBox(height: McSpace.xxl),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.primaryColor,
@@ -307,7 +307,7 @@ class _TambahMonitoringScreenState extends State<TambahMonitoringScreen> {
                 color: AppTheme.mutedLight,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: McSpace.md),
             ...children,
           ],
         ),

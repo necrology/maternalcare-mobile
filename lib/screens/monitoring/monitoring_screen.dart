@@ -98,7 +98,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
               onRefresh: _load,
               color: AppTheme.primaryColor,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                padding: McSpace.page,
                 children: [
                   // KPI row
                   Row(
@@ -112,7 +112,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
                       _kpi('Hijau', counts['Hijau']!, const Color(0xFF047857), AppTheme.okBg),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: McSpace.md),
 
                   // Filter chips
                   SingleChildScrollView(
@@ -146,11 +146,11 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
                       }).toList(),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: McSpace.md),
 
                   if (_error != null) ...[
                     _errorNote(_error!),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: McSpace.md),
                   ],
 
                   if (filtered.isEmpty)
@@ -159,7 +159,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
                       child: Column(
                         children: [
                           const Icon(Icons.assignment_outlined, size: 44, color: AppTheme.mutedLight),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: McSpace.md),
                           Text(
                             _visits.isEmpty ? 'Belum ada kunjungan' : 'Tidak ada data $_filter',
                             style: const TextStyle(
@@ -213,7 +213,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
           const SizedBox(height: 3),
           Text('${_fmtDate(m.visitDate)} · UK ${m.gestationalWeek} mgg',
               style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
-          const SizedBox(height: 10),
+          const SizedBox(height: McSpace.md),
           Row(
             children: [
               _cell('TD (mmHg)', '${m.bpSystolic ?? '-'}/${m.bpDiastolic ?? '-'}'),

@@ -71,7 +71,7 @@ class _PasienListScreenState extends State<PasienListScreen> {
             onRefresh: provider.fetchPatients,
             color: AppTheme.primaryColor,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: McSpace.page,
               children: [
                 Container(
                   decoration: BoxDecoration(
@@ -92,11 +92,11 @@ class _PasienListScreenState extends State<PasienListScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: McSpace.md),
 
                 if (provider.errorMessage != null) ...[
                   _errorNote(provider.errorMessage!),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: McSpace.md),
                 ],
 
                 Text(
@@ -188,7 +188,7 @@ class _PasienListScreenState extends State<PasienListScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: McSpace.md),
           Row(
             children: [
               _stat('Usia Hamil', '${p.weeks}', 'mgg'),
@@ -198,7 +198,7 @@ class _PasienListScreenState extends State<PasienListScreen> {
               _stat('Gol. Darah', p.bloodType ?? '-', ''),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: McSpace.md),
           Divider(height: 1, color: AppTheme.borderSoft),
           const SizedBox(height: 8),
           Row(
@@ -243,7 +243,7 @@ class _PasienListScreenState extends State<PasienListScreen> {
         child: Column(
           children: [
             const Icon(Icons.people_outline, size: 46, color: AppTheme.mutedLight),
-            const SizedBox(height: 10),
+            const SizedBox(height: McSpace.md),
             Text(
               _query.isEmpty ? 'Belum ada pasien' : 'Pasien tidak ditemukan',
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
@@ -256,7 +256,7 @@ class _PasienListScreenState extends State<PasienListScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 12, color: AppTheme.muted),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: AppTheme.primaryColor),
               onPressed: () => Navigator.pushNamed(context, RouteConstants.tambahPasien),

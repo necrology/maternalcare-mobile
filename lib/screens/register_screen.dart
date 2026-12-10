@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
+import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -86,14 +87,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
               'Buat akun bidan atau administrator baru.',
               style: TextStyle(fontSize: 12, color: AppTheme.muted),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: McSpace.xl),
             _field(
               controller: _name,
               label: 'Nama Lengkap',
               hint: 'Bidan Sari',
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _field(
               controller: _email,
               label: 'Email',
@@ -105,7 +106,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _field(
               controller: _password,
               label: 'Kata Sandi',
@@ -122,7 +123,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             _field(
               controller: _confirm,
               label: 'Konfirmasi Kata Sandi',
@@ -130,7 +131,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               obscure: _obscure,
               validator: (v) => (v == null || v.isEmpty) ? 'Konfirmasi wajib diisi' : null,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: McSpace.xxl),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.primaryColor,

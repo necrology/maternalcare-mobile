@@ -135,12 +135,12 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
                       onRefresh: _load,
                       color: AppTheme.primaryColor,
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        padding: McSpace.page,
                         children: [
                           _header(),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: McSpace.lg),
                           _tabs(),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: McSpace.lg),
                           if (_tab == 0) _beranda(),
                           if (_tab == 1) _riwayat(),
                           if (_tab == 2) _profil(),
@@ -269,7 +269,7 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
               Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: triase.fg)),
               const SizedBox(height: 4),
               Text(desc, style: TextStyle(fontSize: 12, height: 1.4, color: triase.fg.withValues(alpha: .9))),
-              const SizedBox(height: 10),
+              const SizedBox(height: McSpace.md),
               Row(
                 children: [
                   Expanded(
@@ -287,7 +287,7 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: McSpace.lg),
         const Align(
           alignment: Alignment.centerLeft,
           child: Text(
@@ -353,7 +353,7 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: McSpace.lg),
         Row(
           children: [
             Expanded(
@@ -395,13 +395,13 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
         child: Column(
           children: [
             const Icon(Icons.assignment_outlined, size: 44, color: AppTheme.mutedLight),
-            const SizedBox(height: 10),
+            const SizedBox(height: McSpace.md),
             const Text('Belum ada riwayat',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
             const SizedBox(height: 4),
             const Text('Tambahkan kunjungan ANC pertama.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppTheme.muted)),
-            const SizedBox(height: 14),
+            const SizedBox(height: McSpace.lg),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: AppTheme.primaryColor),
               onPressed: () => Navigator.pushNamed(
@@ -446,7 +446,7 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
                       TriaseBadge(triase: t),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: McSpace.md),
                   Row(
                     children: [
                       _cell('TD (mmHg)', '${v.bpSystolic ?? '-'}/${v.bpDiastolic ?? '-'}'),
@@ -527,13 +527,13 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: McSpace.md),
               Text(p.fullName,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.textSecondary)),
               const SizedBox(height: 2),
               Text('Kehamilan G${p.gravida}P${p.para} · Gol. Darah ${p.bloodType ?? '-'}',
                   style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
-              const SizedBox(height: 14),
+              const SizedBox(height: McSpace.lg),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -583,7 +583,7 @@ class _PasienDetailScreenState extends State<PasienDetailScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: McSpace.md),
         McCard(
           padding: EdgeInsets.zero,
           child: Column(

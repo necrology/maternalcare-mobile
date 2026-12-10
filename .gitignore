@@ -1,3 +1,8 @@
 build/
 .dart_tool/
 .metadata
+
+# Local build artifacts and scratch files
+android/.kotlin/
+*.png
+!assets/**

@@ -131,6 +131,27 @@ class TriaseBadge extends StatelessWidget {
   }
 }
 
+/// Shared spacing scale — keeps margins/padding consistent app-wide.
+class McSpace {
+  McSpace._();
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+
+  /// Standard page gutter (16px horizontal, 16px top, 24px bottom).
+  static const EdgeInsets page = EdgeInsets.fromLTRB(lg, md, lg, xxl);
+
+  /// Padding inside a card.
+  static const EdgeInsets card = EdgeInsets.all(lg);
+
+  /// Rounded corner radii.
+  static const double radiusCard = 16;
+  static const double radiusTile = 12;
+}
+
 /// Rounded white surface with a hairline border and soft shadow.
 class McCard extends StatelessWidget {
   final Widget child;
@@ -142,9 +163,9 @@ class McCard extends StatelessWidget {
   const McCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(McSpace.lg),
     this.borderColor,
-    this.radius = 16,
+    this.radius = McSpace.radiusCard,
     this.onTap,
   });
 
