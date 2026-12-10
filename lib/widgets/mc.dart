@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/models/monitoring_model.dart';
-import 'package:maternalcare/models/patient_model.dart';/// Triase labels, mirroring getStatus() in monitoring.html.
+import 'package:maternalcare/models/patient_model.dart';
+
+/// Triase labels, mirroring getStatus() in monitoring.html.
 enum Triase { merah, kuning, hijau }
 
 extension TriaseX on Triase {
@@ -152,7 +155,7 @@ class McSpace {
   static const double radiusTile = 12;
 }
 
-/// Brand tile — a teal rounded square with the heart-pulse mark.
+/// Brand tile — a teal rounded square with the lucide heart-pulse mark.
 /// Mirrors the canonical markup used on web and the HTML templates:
 /// `w-10 h-10 rounded-xl bg-teal-600 text-white shadow-sm` + heart-pulse.
 class BrandMark extends StatelessWidget {
@@ -161,23 +164,33 @@ class BrandMark extends StatelessWidget {
 
   const BrandMark({super.key, this.size = 40, this.inverted = false});
 
+  static const String _heartPulseSvg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+  stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+  <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>
+</svg>''';
+
   double get _radius => size * 0.3;
 
   @override
   Widget build(BuildContext context) {
-    final bg = inverted ? Colors.white.withValues(alpha: .15) : AppTheme.primaryColor;
-    final fg = inverted ? Colors.white : Colors.white;
     return Container(
       width: size,
       height: size,
+      padding: EdgeInsets.all(size * 0.22),
       decoration: BoxDecoration(
-        color: bg,
+        color: inverted ? Colors.white.withValues(alpha: .15) : AppTheme.primaryColor,
         borderRadius: BorderRadius.circular(_radius),
         boxShadow: inverted
             ? null
             : const [BoxShadow(color: Color(0x140F172A), blurRadius: 4, offset: Offset(0, 1))],
       ),
-      child: Icon(Icons.monitor_heart, size: size * 0.5, color: fg),
+      child: SvgPicture.string(
+        _heartPulseSvg,
+        fit: BoxFit.contain,
+        colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+      ),
     );
   }
 }
