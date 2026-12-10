@@ -33,11 +33,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final authProvider = context.read<AuthProvider>();
+    final email = _emailController.text.trim();
     final success = await authProvider.register(
-      name: _nameController.text.trim(),
-      email: _emailController.text.trim(),
+      fullName: _nameController.text.trim(),
+      username: email.split('@').first,
+      email: email,
       password: _passwordController.text,
-      role: 'admin',
     );
 
     if (!mounted) return;

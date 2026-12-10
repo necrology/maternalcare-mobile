@@ -36,10 +36,11 @@ class PatientProvider extends ChangeNotifier {
   Future<void> fetchPatients() async {
     _setLoading(true);
     try {
-      final response = await _apiService.get('/pasien');
+      final response = await _apiService.get('/pasien', queryParameters: {'limit': 100});
       if (response.statusCode == 200) {
-        final List data = response.data;
-        _patients = data.map((json) => PatientModel.fromJson(json)).toList();
+        _patients = _extractItems(response.data)
+            .map((json) => PatientModel.fromJson(json as Map<String, dynamic>))
+            .toList();
       } else {
         _setError('Gagal memuat data pasien');
       }
@@ -50,13 +51,38 @@ class PatientProvider extends ChangeNotifier {
     }
   }
 
+  /// Unwraps the API envelope: { data: { items: [...] } }
+  List _extractItems(dynamic body) {
+    if (body is Map) {
+      final data = body['data'];
+      if (data is Map && data['items'] is List) return data['items'] as List;
+      if (data is List) return data;
+      if (body['items'] is List) return body['items'] as List;
+      return const [];
+    }
+    if (body is List) return body;
+    return const [];
+  }
+
+  Map<String, dynamic> _unwrapObject(dynamic body) {
+    if (body is Map) {
+      final data = body['data'];
+      if (data is Map) return Map<String, dynamic>.from(data);
+      return Map<String, dynamic>.from(body);
+    }
+    return <String, dynamic>{};
+  }
+
   Future<void> loadDetail(String id) async {
     _setLoading(true);
     try {
       final response = await _apiService.get('/pasien/$id');
       if (response.statusCode == 200 && response.data != null) {
-        _selectedPatient = PatientModel.fromJson(response.data);
-        notifyListeners();
+        final payload = _unwrapObject(response.data);
+        if (payload.isNotEmpty) {
+          _selectedPatient = PatientModel.fromJson(payload);
+          notifyListeners();
+        }
       }
     } catch (e) {
       _setError('Gagal memuat detail pasien');
@@ -73,7 +99,7 @@ class PatientProvider extends ChangeNotifier {
         await fetchPatients();
         return true;
       } else {
-        _setError(response.data['message'] ?? 'Gagal menyimpan pasien');
+        _setError(_messageOf(response.data, 'Gagal menyimpan pasien'));
         return false;
       }
     } catch (e) {
@@ -92,7 +118,7 @@ class PatientProvider extends ChangeNotifier {
         await fetchPatients();
         return true;
       } else {
-        _setError(response.data['message'] ?? 'Gagal memperbarui pasien');
+        _setError(_messageOf(response.data, 'Gagal memperbarui pasien'));
         return false;
       }
     } catch (e) {
@@ -110,13 +136,19 @@ class PatientProvider extends ChangeNotifier {
         await fetchPatients();
         return true;
       } else {
-        _setError(response.data['message'] ?? 'Gagal menghapus pasien');
+        _setError(_messageOf(response.data, 'Gagal menghapus pasien'));
         return false;
       }
     } catch (e) {
       _setError('Tidak dapat terhubung ke server');
       return false;
     }
+  }
+
+  /// Extracts a human-readable message from an API error envelope.
+  String _messageOf(dynamic body, String fallback) {
+    if (body is Map && body['message'] != null) return body['message'].toString();
+    return fallback;
   }
 
   void selectPatient(String id) {

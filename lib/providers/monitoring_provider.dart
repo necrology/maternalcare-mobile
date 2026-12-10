@@ -25,10 +25,9 @@ class MonitoringProvider extends ChangeNotifier {
     try {
       final response = await _apiService.get('/pasien/$patientId/monitoring');
       if (response.statusCode == 200) {
-        final data = response.data;
-        if (data is List) {
-          _records = data.map((e) => Monitoring.fromJson(e)).toList();
-        }
+        _records = _extractList(response.data)
+            .map((e) => Monitoring.fromJson(e as Map<String, dynamic>))
+            .toList();
       }
     } catch (e) {
       _error = e.toString().replaceFirst('Exception: ', '');
@@ -92,6 +91,18 @@ class MonitoringProvider extends ChangeNotifier {
 
   /// Get hypertensive records count
   int get hipertensiCount => _records.where((r) => r.hasHipertensi).length;
+
+  /// Unwraps { data: [...] } or { data: { items: [...] } } envelopes.
+  List _extractList(dynamic body) {
+    if (body is Map) {
+      final data = body['data'];
+      if (data is List) return data;
+      if (data is Map && data['items'] is List) return data['items'] as List;
+      return const [];
+    }
+    if (body is List) return body;
+    return const [];
+  }
 
   void _setLoading(bool value) => _isLoading = value;
 

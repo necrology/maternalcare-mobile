@@ -1,9 +1,7 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:maternalcare/models/user_model.dart';
 import 'package:maternalcare/services/api_service.dart';
 import 'package:maternalcare/services/local_storage.dart';
-import 'package:provider/provider.dart';
 
 class AuthProvider extends ChangeNotifier {
   User? _user;
@@ -15,6 +13,17 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isAuthenticated => _user != null;
 
+  /// Extract the inner payload from the API envelope:
+  /// { success, message, data: {...} }
+  Map<String, dynamic> _unwrap(dynamic body) {
+    if (body is Map<String, dynamic>) {
+      final inner = body['data'];
+      if (inner is Map<String, dynamic>) return inner;
+      return body;
+    }
+    return <String, dynamic>{};
+  }
+
   void clearError() {
     _errorMessage = null;
   }
@@ -25,14 +34,20 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final response = await ApiService().post('/auth/login', data: {
-        'email': email,
+        'email': email.trim(),
         'password': password,
       });
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = response.data;
-        final token = data['token'] ?? '';
-        final userData = data['user'] ?? {};
+        final payload = _unwrap(response.data);
+        final token = (payload['token'] ?? '').toString();
+        if (token.isEmpty) {
+          _setError('Respons login tidak valid');
+          return false;
+        }
+        final userData = payload['user'] is Map
+            ? Map<String, dynamic>.from(payload['user'])
+            : <String, dynamic>{};
 
         await LocalStorage.saveToken(token);
         _user = User.fromJson(userData);
@@ -40,10 +55,9 @@ class AuthProvider extends ChangeNotifier {
 
         notifyListeners();
         return true;
-      } else {
-        _setError('Email atau kata sandi salah');
-        return false;
       }
+      _setError('Email atau kata sandi salah');
+      return false;
     } catch (e) {
       _setError('Tidak dapat terhubung ke server');
       return false;
@@ -53,29 +67,33 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<bool> register({
-    required String name,
+    required String fullName,
+    required String username,
     required String email,
     required String password,
-    required String role,
   }) async {
     _setLoading(true);
     _clearError();
 
     try {
       final response = await ApiService().post('/auth/register', data: {
-        'name': name,
-        'email': email,
+        'full_name': fullName.trim(),
+        'username': username.trim(),
+        'email': email.trim(),
         'password': password,
-        'role': role,
       });
 
       if (response.statusCode == 201) {
         // Auto-login after successful registration
         return login(email, password);
-      } else {
-        _setError(response.data['message'] ?? 'Registrasi gagal');
-        return false;
       }
+      final payload = _unwrap(response.data);
+      _setError(
+        (response.data is Map && response.data['message'] != null)
+            ? response.data['message'].toString()
+            : (payload['message'] ?? 'Registrasi gagal').toString(),
+      );
+      return false;
     } catch (e) {
       _setError('Tidak dapat terhubung ke server');
       return false;
