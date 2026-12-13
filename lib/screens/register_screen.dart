@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
+import 'package:maternalcare/providers/patient_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
@@ -76,6 +77,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (!mounted) return;
     if (ok) {
+      // A previous account's cache must not survive into the new session.
+      context.read<PatientProvider>().reset();
       Navigator.of(context).pushReplacementNamed(RouteConstants.home);
     } else {
       _toast(auth.errorMessage ?? 'Pendaftaran gagal', error: true);

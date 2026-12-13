@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
+import 'package:maternalcare/providers/patient_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
@@ -34,6 +35,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final ok = await auth.login(_email.text.trim(), _password.text);
     if (!mounted) return;
     if (ok) {
+      // Drop the previous account's cached patients before the home screen
+      // reads them.
+      context.read<PatientProvider>().reset();
       Navigator.of(context).pushReplacementNamed(RouteConstants.home);
     } else {
       ScaffoldMessenger.of(context)

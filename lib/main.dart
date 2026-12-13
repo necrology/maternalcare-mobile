@@ -4,6 +4,7 @@ import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
 import 'package:maternalcare/providers/patient_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
+import 'package:maternalcare/routes/navigator_key.dart';
 import 'package:maternalcare/services/local_storage.dart';
 import 'package:provider/provider.dart';
 
@@ -38,6 +39,7 @@ class MaternalCareApp extends StatelessWidget {
         darkTheme: AppTheme.darkTheme,
         themeMode: ThemeMode.light,
         initialRoute: RouteConstants.splash,
+        navigatorKey: AppNavigator.key,
         onGenerateRoute: (settings) {
           final builder = RouteConstants.routes[settings.name];
           if (builder == null) {

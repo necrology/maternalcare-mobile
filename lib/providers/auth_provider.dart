@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:maternalcare/models/user_model.dart';
+import 'package:maternalcare/routes/navigator_key.dart';
 import 'package:maternalcare/services/api_service.dart';
 import 'package:maternalcare/services/local_storage.dart';
 
@@ -62,6 +63,7 @@ class AuthProvider extends ChangeNotifier {
         await LocalStorage.saveToken(token);
         _user = user;
         await LocalStorage.saveUser(_user!);
+        AppNavigator.resetSession();
 
         notifyListeners();
         return true;
@@ -138,6 +140,7 @@ class AuthProvider extends ChangeNotifier {
   void logout() {
     _user = null;
     LocalStorage.clearAuth();
+    AppNavigator.resetSession();
     notifyListeners();
   }
 

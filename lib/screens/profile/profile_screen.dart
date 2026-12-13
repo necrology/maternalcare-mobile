@@ -39,8 +39,97 @@ class _ProfileScreenState extends State<ProfileScreen> {
         (provider.patients.isNotEmpty ? provider.patients.first : null);
 
     if (patient == null) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.primaryColor),
+      // A signed-in account with no linked patient record would otherwise spin
+      // forever; offer the only useful action, which is to sign out.
+      if (!provider.loaded) {
+        return const Center(
+          child: CircularProgressIndicator(color: AppTheme.primaryColor),
+        );
+      }
+      // A failed request must not masquerade as "unregistered patient": the
+      // patient would be told to contact a midwife over what is really a
+      // network problem.
+      final failed = provider.errorMessage != null;
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(McSpace.lg, McSpace.lg, McSpace.lg, 96),
+        children: [
+          McCard(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primarySoft,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Icon(
+                    failed ? Icons.cloud_off_outlined : Icons.person_off_outlined,
+                    color: AppTheme.primaryColor,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(height: McSpace.lg),
+                Text(failed ? 'Tidak dapat memuat data' : 'Belum ada data pasien',
+                    style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textSecondary)),
+                const SizedBox(height: 4),
+                Text(
+                  failed
+                      ? 'Periksa koneksi internet Anda lalu coba lagi.'
+                      : 'Hubungi bidan atau tenaga kesehatan untuk mendaftarkan data kehamilan Anda.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: AppTheme.muted, height: 1.4),
+                ),
+                const SizedBox(height: McSpace.lg),
+                if (failed) ...[
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primaryColor,
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () {
+                      Feedback.forTap(context);
+                      context.read<PatientProvider>().clearError();
+                      context.read<PatientProvider>().fetchPatients();
+                    },
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Coba Lagi',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(height: McSpace.sm),
+                ],
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    side: const BorderSide(color: AppTheme.dangerBorder),
+                    shape:
+                        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () {
+                    Feedback.forTap(context);
+                    context.read<PatientProvider>().reset();
+                    context.read<AuthProvider>().logout();
+                    Navigator.pushNamedAndRemoveUntil(
+                        context, RouteConstants.login, (_) => false);
+                  },
+                  icon: const Icon(Icons.logout, size: 16, color: AppTheme.dangerColor),
+                  label: const Text('Keluar dari Akun',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.dangerColor)),
+                ),
+              ],
+            ),
+          ),
+        ],
       );
     }
 
@@ -335,6 +424,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             onPressed: () {
               Feedback.forTap(context);
+              context.read<PatientProvider>().reset();
               context.read<AuthProvider>().logout();
               Navigator.pushNamedAndRemoveUntil(context, RouteConstants.login, (_) => false);
             },

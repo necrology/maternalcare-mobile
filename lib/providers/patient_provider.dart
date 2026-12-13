@@ -11,6 +11,7 @@ class PatientProvider extends ChangeNotifier {
   List<Patient> _patients = [];
   Patient? _selectedPatient;
   bool _isLoading = false;
+  bool _loaded = false;
   String? _errorMessage;
   String _searchQuery = '';
 
@@ -18,6 +19,10 @@ class PatientProvider extends ChangeNotifier {
   List<PatientModel> get patientModels => _patients;
   Patient? get selectedPatient => _selectedPatient;
   bool get isLoading => _isLoading;
+
+  /// True once `fetchPatients` has finished at least once, so screens can
+  /// tell "still loading" apart from "the server returned no patient".
+  bool get loaded => _loaded;
   String? get errorMessage => _errorMessage;
   String get searchQuery => _searchQuery;
 
@@ -42,12 +47,15 @@ class PatientProvider extends ChangeNotifier {
         _patients = _extractItems(response.data)
             .map((json) => PatientModel.fromJson(json as Map<String, dynamic>))
             .toList();
+        // A recovered connection must not leave a stale error on screen.
+        _errorMessage = null;
       } else {
         _setError('Gagal memuat data pasien');
       }
     } catch (e) {
       _setError('Tidak dapat terhubung ke server');
     } finally {
+      _loaded = true;
       _setLoading(false);
     }
   }
@@ -180,6 +188,16 @@ class PatientProvider extends ChangeNotifier {
 
   void clearError() {
     _errorMessage = null;
+    notifyListeners();
+  }
+
+  /// Drops all cached data. Called when the signed-in account changes so a
+  /// stale patient list cannot leak into the next session.
+  void reset() {
+    _patients = [];
+    _selectedPatient = null;
+    _errorMessage = null;
+    _loaded = false;
     notifyListeners();
   }
 

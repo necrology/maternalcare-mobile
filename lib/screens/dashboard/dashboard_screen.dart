@@ -137,10 +137,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// Bar selected in the mini BP chart (template: selectChartBar).
   Monitoring? _selectedBar;
 
+  PatientProvider? _provider;
+
   @override
   void initState() {
     super.initState();
+    // The shell keeps this tab alive inside an IndexedStack, so a connection
+    // that recovers while the user is on another tab (Data Diri's "Coba Lagi",
+    // for instance) would otherwise leave Beranda stuck on a stale error.
+    _provider = context.read<PatientProvider>()..addListener(_onProviderChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _provider?.removeListener(_onProviderChanged);
+    super.dispose();
+  }
+
+  void _onProviderChanged() {
+    // `_load` refetches through the provider, which notifies again, so bail
+    // out while it runs to avoid re-entering it.
+    if (!mounted || _loading) return;
+    if (_patient == null && (_provider?.patients.isNotEmpty ?? false)) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -158,6 +179,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (provider.patients.isEmpty) {
         if (!mounted) return;
         setState(() {
+          // `fetchPatients` reports connection failures through the provider
+          // instead of throwing, so surface them here rather than showing the
+          // "not registered yet" message to a patient who is already linked.
+          _error = provider.errorMessage;
           _loading = false;
           _patient = null;
           _visits = [];
@@ -224,9 +249,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _errorBanner(_error!),
             const SizedBox(height: McSpace.md),
           ],
-          if (_patient == null)
-            _emptyState()
-          else ...[
+          if (_patient == null) ...[
+            // Without a patient the banner is the whole story: rendering the
+            // "not registered yet" card underneath would tell a linked patient
+            // to contact a midwife over what is really a network error.
+            if (_error == null) _emptyState(),
+          ] else ...[
             _patientBanner(),
             const SizedBox(height: McSpace.lg),
             _statusCard(),

@@ -1,6 +1,8 @@
 // API service using Dio — interceptors for auth token & error handling.
 import 'package:dio/dio.dart';
 import 'package:maternalcare/constants/app_constants.dart';
+import 'package:maternalcare/routes/app_routes.dart';
+import 'package:maternalcare/routes/navigator_key.dart';
 import 'package:maternalcare/services/local_storage.dart';
 
 class ApiService {
@@ -23,11 +25,16 @@ class ApiService {
         }
         return handler.next(options);
       },
-      onError: (error, handler) {
+      onError: (error, handler) async {
         if (error.response?.statusCode == 401) {
-          // Token expired / invalid — force logout
-          LocalStorage.clearAuth();
-          // Navigate to login in a real app via navigator key
+          // A 401 from /auth/* is a bad credential on the login form, not a
+          // dead session; the user is already where they need to be.
+          final isAuthCall = error.requestOptions.path.startsWith('/auth/');
+          final hadSession = await LocalStorage.getToken() != null;
+          await LocalStorage.clearAuth();
+          if (!isAuthCall && hadSession) {
+            AppNavigator.onUnauthorized(RouteConstants.login);
+          }
         }
         return handler.next(error);
       },
