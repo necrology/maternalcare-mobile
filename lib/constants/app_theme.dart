@@ -42,6 +42,14 @@ class AppTheme {
           seedColor: primaryColor,
           brightness: Brightness.light,
         ),
+        // android.html never greys a control on press — it answers with a
+        // colour shift or a small scale. Material's defaults are a translucent
+        // grey highlight (0x66BCBCBC) and a grey ripple, which read as a stray
+        // "tap effect" on every InkWell. Both are switched off here so no
+        // surface in the app flashes grey.
+        highlightColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
         appBarTheme: const AppBarTheme(
           centerTitle: true,
           elevation: 0,
@@ -52,13 +60,31 @@ class AppTheme {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
           margin: EdgeInsets.zero,
         ),
+        // Buttons paint the ink overlay rather than the splash, and that does
+        // not consult splashColor — an explicit transparent overlay is the
+        // only way to stop them darkening their own fill while pressed.
+        // Screens that pass their own styleFrom leave overlayColor unset, so
+        // these theme entries still apply to them.
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
             backgroundColor: primaryColor,
             foregroundColor: Colors.white,
+            overlayColor: Colors.transparent,
             minimumSize: const Size(double.infinity, 48),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(overlayColor: Colors.transparent),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(overlayColor: Colors.transparent),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(overlayColor: Colors.transparent),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(overlayColor: Colors.transparent),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -82,6 +108,10 @@ class AppTheme {
           seedColor: primaryColor,
           brightness: Brightness.dark,
         ),
+        // Same reasoning as the light theme: no grey press flash.
+        highlightColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
         appBarTheme: const AppBarTheme(
           centerTitle: true,
           elevation: 0,
@@ -97,9 +127,22 @@ class AppTheme {
           style: ElevatedButton.styleFrom(
             backgroundColor: primaryColor,
             foregroundColor: Colors.white,
+            overlayColor: Colors.transparent,
             minimumSize: const Size(double.infinity, 48),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(overlayColor: Colors.transparent),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(overlayColor: Colors.transparent),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(overlayColor: Colors.transparent),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(overlayColor: Colors.transparent),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
