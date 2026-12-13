@@ -9,3 +9,6 @@ android/.kotlin/
 
 # Release APK built locally
 *.apk
+
+# Device screenshot/debug scratch
+.shots/
