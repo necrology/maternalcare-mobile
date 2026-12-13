@@ -151,7 +151,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
     try {
       final provider = context.read<PatientProvider>();
-      if (provider.patients.isEmpty) await provider.fetchPatients();
+      // Always refetch: `/pasien` is scoped to the signed-in patient, and a
+      // cached list from a previous account would point at the wrong id.
+      await provider.fetchPatients();
 
       if (provider.patients.isEmpty) {
         if (!mounted) return;
@@ -362,34 +364,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   /// Dynamic clinical status card — colour follows the triage result.
   Widget _statusCard() {
-    final triase = triaseOf(_latest);
     final latest = _latest;
+    final triase = triaseOf(latest);
     final symptoms = latest?.symptomsList ?? const <String>[];
+    // A patient with no visit yet has no clinical status — do not report
+    // "normal", which would be a false reassurance.
+    final hasData = latest != null;
 
-    final (title, desc, icon) = switch (triase) {
-      Triase.merah => (
-          'BAHAYA / DARURAT',
-          'Terdeteksi tanda bahaya kehamilan (risiko preeklampsia berat/gawat janin). Segera hubungi Bidan atau ke IGD terdekat.',
-          Icons.report_gmailerrorred_rounded,
-        ),
-      Triase.kuning => (
-          'WASPADA (PANTAU)',
-          'Ada parameter di luar rentang ideal. Istirahat cukup, ulangi pengukuran 1-2 jam lagi, dan konsultasikan dengan bidan.',
-          Icons.warning_amber_rounded,
-        ),
-      Triase.hijau => (
-          'NORMAL / STABIL',
-          'Seluruh tanda-tanda vital ibu dan denyut jantung janin dalam batas normal. Pertahankan pola istirahat & nutrisi.',
-          Icons.verified_user_rounded,
-        ),
-    };
+    final (title, desc, icon) = !hasData
+        ? (
+            'BELUM ADA DATA',
+            'Belum ada hasil pemeriksaan. Status kondisi akan tampil setelah bidan atau dokter melakukan kunjungan pertama.',
+            Icons.monitor_heart_outlined,
+          )
+        : switch (triase) {
+            Triase.merah => (
+                'BAHAYA / DARURAT',
+                'Terdeteksi tanda bahaya kehamilan (risiko preeklampsia berat/gawat janin). Segera hubungi Bidan atau ke IGD terdekat.',
+                Icons.report_gmailerrorred_rounded,
+              ),
+            Triase.kuning => (
+                'WASPADA (PANTAU)',
+                'Ada parameter di luar rentang ideal. Istirahat cukup, ulangi pengukuran 1-2 jam lagi, dan konsultasikan dengan bidan.',
+                Icons.warning_amber_rounded,
+              ),
+            Triase.hijau => (
+                'NORMAL / STABIL',
+                'Seluruh tanda-tanda vital ibu dan denyut jantung janin dalam batas normal. Pertahankan pola istirahat & nutrisi.',
+                Icons.verified_user_rounded,
+              ),
+          };
+
+    final bg = hasData ? triase.bg : AppTheme.borderSoft;
+    final fg = hasData ? triase.fg : AppTheme.textSecondary;
+    final borderColor = hasData ? triase.borderColor : AppTheme.border;
+    final dot = hasData ? triase.dot : AppTheme.muted;
 
     return Container(
       padding: const EdgeInsets.all(McSpace.lg),
       decoration: BoxDecoration(
-        color: triase.bg,
+        color: bg,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: triase.borderColor),
+        border: Border.all(color: borderColor),
         boxShadow: const [BoxShadow(color: Color(0x0F0F172A), blurRadius: 4, offset: Offset(0, 1))],
       ),
       child: Column(
@@ -408,16 +424,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                         letterSpacing: .6,
-                        color: triase.fg.withValues(alpha: .75),
+                        color: fg.withValues(alpha: .75),
                       ),
                     ),
                     const SizedBox(height: 1),
                     Text(title,
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: triase.fg)),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: fg)),
                     const SizedBox(height: 6),
                     Text(
                       desc,
-                      style: TextStyle(fontSize: 12, height: 1.45, color: triase.fg.withValues(alpha: .9)),
+                      style: TextStyle(fontSize: 12, height: 1.45, color: fg.withValues(alpha: .9)),
                     ),
                   ],
                 ),
@@ -427,7 +443,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: triase.dot,
+                  color: dot,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: const [BoxShadow(color: Color(0x1A0F172A), blurRadius: 3, offset: Offset(0, 1))],
                 ),
@@ -440,7 +456,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             padding: const EdgeInsets.only(top: 10),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: triase.fg.withValues(alpha: .12)),
+                top: BorderSide(color: fg.withValues(alpha: .12)),
               ),
             ),
             child: Row(
@@ -451,16 +467,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: triase.fg.withValues(alpha: .8),
+                      color: fg.withValues(alpha: .8),
                     ),
                   ),
                 ),
                 Text(
-                  symptoms.isEmpty ? 'Tanpa keluhan' : 'Keluhan: ${symptoms.length} item',
+                  !hasData
+                      ? 'Belum ada kunjungan'
+                      : symptoms.isEmpty
+                          ? 'Tanpa keluhan'
+                          : 'Keluhan: ${symptoms.length} item',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: triase.fg.withValues(alpha: .85),
+                    color: fg.withValues(alpha: .85),
                   ),
                 ),
               ],

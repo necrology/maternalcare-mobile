@@ -21,6 +21,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _reminderFe = true;
 
   @override
+  void initState() {
+    super.initState();
+    // The profile tab only reads the provider cache; fill it when this screen
+    // is the first one opened after a fresh login.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final provider = context.read<PatientProvider>();
+      if (provider.patients.isEmpty) provider.fetchPatients();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = context.watch<PatientProvider>();
     final patient = provider.selectedPatient ??

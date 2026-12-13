@@ -44,7 +44,8 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
     });
     try {
       final provider = context.read<PatientProvider>();
-      if (provider.patients.isEmpty) await provider.fetchPatients();
+      // Always refetch: the list is scoped to the signed-in patient.
+      await provider.fetchPatients();
 
       final patient = provider.selectedPatient ??
           (provider.patients.isNotEmpty ? provider.patients.first : null);
