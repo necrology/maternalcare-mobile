@@ -255,9 +255,12 @@ class _BottomBar extends StatelessWidget {
               final t = tabs[i];
               return Expanded(
                 // android.html switches tabs by swapping the pill's classes and
-                // painting nothing else. An InkWell here would add a ripple the
-                // template never had — and because the page changes instantly,
-                // that ripple was what kept appearing over the tab just left.
+                // painting nothing else. Keep this swap atomic: any animation
+                // here keeps the tab you just LEFT highlighted while the page
+                // has already changed, and because the "off" colour is
+                // transparent black, an AnimatedContainer lerps the outgoing
+                // pill through grey on its way out — a grey flash on the wrong
+                // button. One tap, one frame, highlight moves.
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onTap(i),
@@ -266,9 +269,7 @@ class _BottomBar extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOut,
+                        Container(
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
                           decoration: BoxDecoration(
                             color: active ? AppTheme.primaryBorder : Colors.transparent,
