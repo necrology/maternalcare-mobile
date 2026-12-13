@@ -36,7 +36,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _switchTab(int i) {
     if (i == _currentIndex) return;
-    Feedback.forTap(context);
     setState(() => _currentIndex = i);
   }
 
@@ -249,58 +248,53 @@ class _BottomBar extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: McSpace.sm, vertical: 6),
-          // Each tab owns its ink surface. Without a Material here the splash
-          // is painted by a Material further up the tree, so switching tabs
-          // mid-animation leaves the ripple rendered over the page that just
-          // slid out of view.
-          child: Material(
-            type: MaterialType.transparency,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(tabs.length, (i) {
-                final active = i == currentIndex;
-                final t = tabs[i];
-                return Expanded(
-                  child: InkWell(
-                    onTap: () => onTap(i),
-                    borderRadius: BorderRadius.circular(12),
-                    highlightColor: Colors.transparent,
-                    splashColor: AppTheme.primaryBorder.withValues(alpha: 0.35),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            curve: Curves.easeOut,
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: active ? AppTheme.primaryBorder : Colors.transparent,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Icon(
-                              active ? t.activeIcon : t.icon,
-                              size: 22,
-                              color: active ? AppTheme.primaryHover : AppTheme.muted,
-                            ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: List.generate(tabs.length, (i) {
+              final active = i == currentIndex;
+              final t = tabs[i];
+              return Expanded(
+                // android.html switches tabs by swapping the pill's classes and
+                // painting nothing else. An InkWell here would add a ripple the
+                // template never had — and because the page changes instantly,
+                // that ripple was what kept appearing over the tab just left.
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onTap(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: active ? AppTheme.primaryBorder : Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            t.label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                              color: active ? AppTheme.primaryHover : AppTheme.muted,
-                            ),
+                          child: Icon(
+                            active ? t.activeIcon : t.icon,
+                            size: 22,
+                            color: active ? AppTheme.primaryHover : AppTheme.muted,
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          t.label,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                            color: active ? AppTheme.primaryHover : AppTheme.muted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              }),
-            ),
+                ),
+              );
+            }),
           ),
         ),
       ),
