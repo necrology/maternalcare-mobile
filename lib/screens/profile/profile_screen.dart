@@ -5,6 +5,7 @@ import 'package:maternalcare/providers/auth_provider.dart';
 import 'package:maternalcare/providers/patient_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/services/notification_service.dart';
+import 'package:maternalcare/widgets/change_password_sheet.dart';
 import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
 
@@ -450,7 +451,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          const SizedBox(height: McSpace.lg),
+          const SizedBox(height: McSpace.sm),
+
+          // ---------- Change password ----------
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              side: const BorderSide(color: AppTheme.border),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: () {
+              Feedback.forTap(context);
+              showChangePasswordSheet(context);
+            },
+            icon: const Icon(Icons.lock_outline, size: 16, color: AppTheme.textSecondary),
+            label: const Text('Ganti Sandi',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+          ),
+          const SizedBox(height: McSpace.md),
 
           // ---------- Logout ----------
           OutlinedButton.icon(
@@ -650,11 +668,17 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    // The sheet is drawn edge to edge over the system navigation bar, so the
+    // scroll content needs that inset added itself or the save button sits
+    // underneath the 3-button bar.
+    final bottomInset = media.padding.bottom;
 
     return Padding(
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       child: Container(
-        constraints: BoxConstraints(maxHeight: media.size.height * .88),
+        constraints: BoxConstraints(
+          maxHeight: (media.size.height - media.viewInsets.bottom) * .88,
+        ),
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -695,7 +719,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             const Divider(height: 1, color: AppTheme.borderSoft),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(McSpace.xl),
+                padding: EdgeInsets.fromLTRB(
+                    McSpace.xl, McSpace.xl, McSpace.xl, McSpace.xl + bottomInset),
                 child: Form(
                   key: _formKey,
                   child: Column(
