@@ -3,7 +3,6 @@ import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/models/monitoring_model.dart';
 import 'package:maternalcare/models/patient_model.dart';
 import 'package:maternalcare/providers/patient_provider.dart';
-import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/services/api_service.dart';
 import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
@@ -16,7 +15,11 @@ import 'package:provider/provider.dart';
 ///   3. Tanda Vital Terakhir grid (tap tile → normal-range snackbar)
 ///   4. Tren Tekanan Darah bars (tap bar → selected reading)
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  /// Tapping the patient banner switches the shell to the "Data Diri" tab —
+  /// android.html `switchTab('profile')`.
+  final VoidCallback? onOpenProfile;
+
+  const DashboardScreen({super.key, this.onOpenProfile});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -277,7 +280,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return McCard(
       onTap: () {
         Feedback.forTap(context);
-        Navigator.of(context).pushNamed(RouteConstants.profile);
+        widget.onOpenProfile?.call();
       },
       padding: const EdgeInsets.all(14),
       radius: 16,
@@ -678,8 +681,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       );
 
-  String _fmtDate(DateTime d) =>
-      '${d.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][d.month - 1]} ${d.year}';
+  String _fmtDate(DateTime d) => formatDateId(d);
 }
 
 /// Interactive vital-sign tile — white card; abnormal values turn rose.

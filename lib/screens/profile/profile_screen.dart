@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/models/patient_model.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
 import 'package:maternalcare/providers/patient_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
+import 'package:maternalcare/services/notification_service.dart';
 import 'package:maternalcare/widgets/mc.dart';
 import 'package:provider/provider.dart';
 
@@ -42,8 +42,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final emergencyName = _clean(patient.emergencyContact);
     final emergencyPhone = _clean(patient.emergencyPhone);
     final emergency = [
-      if (emergencyName != null) emergencyName,
-      if (emergencyPhone != null) emergencyPhone,
+      ?emergencyName,
+      ?emergencyPhone,
     ].join(' · ');
 
     return RefreshIndicator(
@@ -246,9 +246,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   title: 'Ukur Tekanan Darah Pagi',
                   subtitle: 'Setiap hari pukul 08:00 WIB',
                   value: _reminderBp,
-                  onChanged: (v) {
+                  onChanged: (v) async {
                     Feedback.forTap(context);
                     setState(() => _reminderBp = v);
+                    if (v) {
+                      await NotificationService().requestPermission();
+                      await NotificationService().showNotification(
+                        id: 1,
+                        title: 'Pengingat Tekanan Darah',
+                        body: 'Ayo ukur tekanan darah pagi ini dan catat di MaternalCare.',
+                      );
+                    }
                     _toast('Pengingat Ukur TD Pagi ${v ? 'diaktifkan' : 'dimatikan'}');
                   },
                 ),
@@ -257,9 +265,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   title: 'Minum Tablet Tambah Darah (Fe)',
                   subtitle: 'Setiap malam pukul 20:00 WIB',
                   value: _reminderFe,
-                  onChanged: (v) {
+                  onChanged: (v) async {
                     Feedback.forTap(context);
                     setState(() => _reminderFe = v);
+                    if (v) {
+                      await NotificationService().requestPermission();
+                      await NotificationService().showNotification(
+                        id: 2,
+                        title: 'Pengingat Tablet Fe',
+                        body: 'Jangan lupa minum tablet tambah darah (Fe) malam ini.',
+                      );
+                    }
                     _toast('Pengingat Tablet Fe ${v ? 'diaktifkan' : 'dimatikan'}');
                   },
                 ),

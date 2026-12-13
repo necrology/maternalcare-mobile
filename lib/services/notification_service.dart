@@ -1,4 +1,5 @@
-/// Notification service stub for appointment reminders
+// Local notification service for patient reminders (blood pressure, Fe tablet).
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class NotificationService {
@@ -7,28 +8,45 @@ class NotificationService {
   NotificationService._internal();
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  bool _initialized = false;
 
   Future<void> initialize() async {
+    if (_initialized) return;
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const darwinSettings = DarwinInitializationSettings();
 
-    await _plugin.initialize(
-      const InitializationSettings(android: androidSettings, iOS: darwinSettings),
-      onDidReceiveNotificationResponse: _onNotificationSelected,
-    );
+    try {
+      await _plugin.initialize(
+        const InitializationSettings(android: androidSettings, iOS: darwinSettings),
+        onDidReceiveNotificationResponse: _onNotificationSelected,
+      );
+      _initialized = true;
+    } catch (e) {
+      debugPrint('NotificationService init failed: $e');
+    }
   }
 
   void _onNotificationSelected(NotificationResponse response) {
-    print('Notification tapped: ${response.id}');
+    debugPrint('Notification tapped: ${response.id}');
   }
 
-  /// Show immediate local notification
+  /// Requests the Android 13+ POST_NOTIFICATIONS permission.
+  Future<bool> requestPermission() async {
+    await initialize();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return false;
+    return await android.requestNotificationsPermission() ?? false;
+  }
+
+  /// Shows an immediate local notification.
   Future<void> showNotification({
     required int id,
     required String title,
     required String body,
     String? payload,
   }) async {
+    await initialize();
     const androidDetails = AndroidNotificationDetails(
       'maternalcare_reminders',
       'Pengingat MaternalCare',
@@ -38,18 +56,10 @@ class NotificationService {
     );
     const details = NotificationDetails(android: androidDetails);
 
-    await _plugin.show(id, title, body, details, payload: payload);
-  }
-
-  /// Schedule daily notification at specific hour
-  /// Note: Zoned scheduling requires timezone package — falls back to immediate show
-  Future<void> scheduleDaily(int id, String title, String body, {int hour = 9, int minute = 0}) async {
     try {
-      // For now, show immediately — production code would integrate with flutter_timezone_plus
-      // and use TZDateTime for accurate time zone-aware scheduling
-      await showNotification(id: id, title: title, body: body);
+      await _plugin.show(id, title, body, details, payload: payload);
     } catch (e) {
-      print('Schedule failed: $e');
+      debugPrint('NotificationService show failed: $e');
     }
   }
 }

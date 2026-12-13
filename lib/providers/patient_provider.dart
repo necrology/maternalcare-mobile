@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:maternalcare/models/monitoring_model.dart';
-import 'package:maternalcare/models/patient_model.dart' show Patient, patientsFromJson, patientsToJson;
+import 'package:maternalcare/models/patient_model.dart' show Patient;
 import 'package:maternalcare/services/api_service.dart';
 
 /// Alias for backward compatibility with screen imports
@@ -170,7 +170,7 @@ class PatientProvider extends ChangeNotifier {
 
   void selectPatient(String id) {
     for (final p in _patients) {
-      if (p.id == id) {
+      if (p.id.toString() == id) {
         _selectedPatient = p;
         notifyListeners();
         return;

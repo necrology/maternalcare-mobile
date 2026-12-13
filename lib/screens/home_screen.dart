@@ -71,10 +71,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: IndexedStack(
                 key: ValueKey(_refreshKey),
                 index: _currentIndex,
-                children: const [
-                  DashboardScreen(),
-                  MonitoringScreen(),
-                  ProfileScreen(),
+                children: [
+                  DashboardScreen(onOpenProfile: () => _switchTab(2)),
+                  const MonitoringScreen(),
+                  const ProfileScreen(),
                 ],
               ),
             ),

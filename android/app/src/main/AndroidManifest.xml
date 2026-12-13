@@ -3,6 +3,8 @@
          INTERNET themselves, but the main manifest must declare it too or
          release APKs cannot reach the API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13+ runtime permission for the daily reminder notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="MaternalCare"
         android:name="${applicationName}"

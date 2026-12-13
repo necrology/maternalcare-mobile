@@ -90,7 +90,7 @@ class AppTheme {
         cardTheme: const CardThemeData(
           elevation: 2,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-          color: const Color(0xFF2A2A3E),
+          color: Color(0xFF2A2A3E),
           margin: EdgeInsets.zero,
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(

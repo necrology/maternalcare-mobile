@@ -1,11 +1,10 @@
-/// API service using Dio — interceptors for auth token & error handling
+// API service using Dio — interceptors for auth token & error handling.
 import 'package:dio/dio.dart';
 import 'package:maternalcare/constants/app_constants.dart';
 import 'package:maternalcare/services/local_storage.dart';
 
 class ApiService {
   late Dio dio;
-  String? _token;
 
   ApiService([String? baseUrl]) {
     dio = Dio(BaseOptions(

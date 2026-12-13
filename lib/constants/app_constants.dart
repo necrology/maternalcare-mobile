@@ -11,9 +11,8 @@ class AppConstants {
 
   /// Local development fallbacks:
   ///   Android emulator -> 10.0.2.2 maps to the host machine
-  ///   Others           -> localhost
+  ///   Physical device  -> `adb reverse tcp:8090 tcp:8090`, then localhost
   static const String _emulatorApiUrl = 'http://10.0.2.2:8090/api/v1';
-  static const String _localApiUrl = 'http://localhost:8090/api/v1';
 
   /// Compile-time override wins, then production, then local.
   static const String apiUrl = String.fromEnvironment(

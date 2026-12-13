@@ -22,12 +22,26 @@ class _SplashScreenState extends State<SplashScreen> {
     await LocalStorage.init();
     await Future.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
+
     final loggedIn = await LocalStorage.isLoggedIn();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(
-      loggedIn ? RouteConstants.home : RouteConstants.login,
-    );
+    if (!loggedIn) {
+      _go(RouteConstants.login);
+      return;
+    }
+
+    // This app is patient-only: a saved staff session (e.g. from an older
+    // build) must not reach the patient home.
+    final user = await LocalStorage.getUser();
+    if (user == null || !user.isPasien) {
+      await LocalStorage.clearAuth();
+      _go(RouteConstants.login);
+      return;
+    }
+
+    _go(RouteConstants.home);
   }
+
+  void _go(String route) => Navigator.of(context).pushReplacementNamed(route);
 
   @override
   Widget build(BuildContext context) {

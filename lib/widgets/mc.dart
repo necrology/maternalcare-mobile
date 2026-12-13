@@ -363,3 +363,8 @@ String trimesterLabel(int weeks) {
   if (weeks <= 26) return 'Trimester 2';
   return 'Trimester 3';
 }
+
+/// Indonesian short date, e.g. "12 Mei 2026" — shared by registration,
+/// profile and dashboard surfaces.
+String formatDateId(DateTime d) =>
+    '${d.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][d.month - 1]} ${d.year}';
