@@ -63,6 +63,10 @@ class LocalStorage {
     return _prefs?.getBool(key);
   }
 
+  static Future<void> setBool(String key, bool value) async {
+    await _prefs?.setBool(key, value);
+  }
+
   static Future<void> setInt(String key, int value) async {
     await _prefs?.setInt(key, value);
   }

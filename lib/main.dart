@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:async';
+
 import 'package:maternalcare/constants/app_theme.dart';
 import 'package:maternalcare/providers/auth_provider.dart';
 import 'package:maternalcare/providers/patient_provider.dart';
 import 'package:maternalcare/routes/app_routes.dart';
 import 'package:maternalcare/routes/navigator_key.dart';
 import 'package:maternalcare/services/local_storage.dart';
+import 'package:maternalcare/services/notification_service.dart';
 import 'package:provider/provider.dart';
 
 Future<void> main() async {
@@ -19,6 +22,9 @@ Future<void> main() async {
   ));
 
   await LocalStorage.init();
+  // Re-arm daily reminders. A reboot or an app update can drop pending alarms,
+  // and the settings screen only schedules on toggle.
+  unawaited(NotificationService().restoreSchedules());
   runApp(const MaternalCareApp());
 }
 

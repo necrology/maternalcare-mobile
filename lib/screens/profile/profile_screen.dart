@@ -17,8 +17,10 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _reminderBp = true;
-  bool _reminderFe = true;
+  // Mirrors what is stored on disk. Defaults to false so a toggle never claims
+  // a reminder is running before we have actually read the saved state.
+  bool _reminderBp = false;
+  bool _reminderFe = false;
 
   @override
   void initState() {
@@ -29,6 +31,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       final provider = context.read<PatientProvider>();
       if (provider.patients.isEmpty) provider.fetchPatients();
+    });
+    _loadReminderState();
+  }
+
+  /// Reads the persisted toggle state so the switches reflect reality instead
+  /// of a hard-coded default that would imply a schedule that never existed.
+  Future<void> _loadReminderState() async {
+    final service = NotificationService();
+    final bp = await service.isEnabled(DailyReminder.bloodPressureReminder);
+    final fe = await service.isEnabled(DailyReminder.ironTabletReminder);
+    if (!mounted) return;
+    setState(() {
+      _reminderBp = bp;
+      _reminderFe = fe;
     });
   }
 
@@ -345,38 +361,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: McSpace.md),
                 _reminder(
                   title: 'Ukur Tekanan Darah Pagi',
-                  subtitle: 'Setiap hari pukul 08:00 WIB',
+                  subtitle:
+                      'Setiap hari pukul ${DailyReminder.bloodPressureReminder.timeLabel} WIB',
                   value: _reminderBp,
                   onChanged: (v) async {
                     Feedback.forTap(context);
-                    setState(() => _reminderBp = v);
+                    final service = NotificationService();
                     if (v) {
-                      await NotificationService().requestPermission();
-                      await NotificationService().showNotification(
-                        id: 1,
-                        title: 'Pengingat Tekanan Darah',
-                        body: 'Ayo ukur tekanan darah pagi ini dan catat di MaternalCare.',
-                      );
+                      final granted = await service.requestPermission();
+                      if (!granted && mounted) {
+                        _toast('Izin notifikasi ditolak — pengingat tidak aktif');
+                        return;
+                      }
                     }
-                    _toast('Pengingat Ukur TD Pagi ${v ? 'diaktifkan' : 'dimatikan'}');
+                    final ok = await service.setEnabled(
+                      DailyReminder.bloodPressureReminder,
+                      v,
+                    );
+                    if (!mounted) return;
+                    if (!ok) {
+                      _toast('Gagal menjadwalkan pengingat');
+                      return;
+                    }
+                    setState(() => _reminderBp = v);
+                    _toast(
+                        'Pengingat Ukur TD Pagi ${v ? 'diaktifkan' : 'dimatikan'}');
                   },
                 ),
                 const Divider(height: 20, color: AppTheme.borderSoft),
                 _reminder(
                   title: 'Minum Tablet Tambah Darah (Fe)',
-                  subtitle: 'Setiap malam pukul 20:00 WIB',
+                  subtitle:
+                      'Setiap malam pukul ${DailyReminder.ironTabletReminder.timeLabel} WIB',
                   value: _reminderFe,
                   onChanged: (v) async {
                     Feedback.forTap(context);
-                    setState(() => _reminderFe = v);
+                    final service = NotificationService();
                     if (v) {
-                      await NotificationService().requestPermission();
-                      await NotificationService().showNotification(
-                        id: 2,
-                        title: 'Pengingat Tablet Fe',
-                        body: 'Jangan lupa minum tablet tambah darah (Fe) malam ini.',
-                      );
+                      final granted = await service.requestPermission();
+                      if (!granted && mounted) {
+                        _toast('Izin notifikasi ditolak — pengingat tidak aktif');
+                        return;
+                      }
                     }
+                    final ok = await service.setEnabled(
+                      DailyReminder.ironTabletReminder,
+                      v,
+                    );
+                    if (!mounted) return;
+                    if (!ok) {
+                      _toast('Gagal menjadwalkan pengingat');
+                      return;
+                    }
+                    setState(() => _reminderFe = v);
                     _toast('Pengingat Tablet Fe ${v ? 'diaktifkan' : 'dimatikan'}');
                   },
                 ),
