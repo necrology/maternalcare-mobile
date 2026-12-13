@@ -370,6 +370,9 @@ class _DetailSheet extends StatelessWidget {
     final triase = triaseOf(record);
     final symptoms = record.symptomsList;
     final media = MediaQuery.of(context);
+    // Sheet is drawn edge to edge over the system navigation bar; without the
+    // inset added to the scroll content the last card is hidden by it.
+    final bottomInset = media.padding.bottom;
 
     final config = switch (triase) {
       Triase.merah => ('BAHAYA / DARURAT', AppTheme.dangerBg, AppTheme.dangerBorder, AppTheme.dangerColor),
@@ -428,7 +431,8 @@ class _DetailSheet extends StatelessWidget {
           const Divider(height: 1, color: AppTheme.borderSoft),
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(McSpace.xl),
+              padding: EdgeInsets.fromLTRB(
+                  McSpace.xl, McSpace.xl, McSpace.xl, McSpace.xl + bottomInset),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

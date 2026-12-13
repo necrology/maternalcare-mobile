@@ -132,11 +132,20 @@ class _InputTtvSheetState extends State<_InputTtvSheet> {
     final triase = triaseOf(_draft);
     final hasBp = _int(_sys) != null && _int(_dia) != null;
     final media = MediaQuery.of(context);
+    // The sheet is drawn edge to edge over the system navigation bar, so the
+    // scroll content needs that inset added itself or the last field and the
+    // save button sit underneath the 3-button bar.
+    final bottomInset = media.padding.bottom;
 
     return Padding(
+      // Lift above the keyboard when it is open.
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       child: Container(
-        constraints: BoxConstraints(maxHeight: media.size.height * .9),
+        // Cap the height against the area that is actually usable, so a tall
+        // sheet cannot extend behind the navigation bar it was sized past.
+        constraints: BoxConstraints(
+          maxHeight: (media.size.height - media.viewInsets.bottom) * .9,
+        ),
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -221,7 +230,15 @@ class _InputTtvSheetState extends State<_InputTtvSheet> {
             // Form
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(McSpace.xl),
+                // Reserve the system navigation bar plus the normal gutter, so
+                // the last field can scroll clear of the 3-button bar instead
+                // of being cut off behind it.
+                padding: EdgeInsets.fromLTRB(
+                  McSpace.xl,
+                  McSpace.xl,
+                  McSpace.xl,
+                  McSpace.xl + bottomInset,
+                ),
                 child: Form(
                   key: _formKey,
                   child: Column(
